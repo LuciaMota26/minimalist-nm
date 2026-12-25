@@ -1,0 +1,77 @@
+# 001 · Technical plan
+
+Planning draft · [Specification](spec.md) · [Onyx](../../docs/design.md) · [Constitution](../../docs/constitution.md)
+
+## Architecture and decisions
+
+Build one Android Flutter app. Start with an IndexedStack shell, shared selected local date, Material 3 theme and modal sheets. Use a small ChangeNotifier per feature, injected repositories and pure Dart calculators. Avoid a second navigation or state framework for five destinations. Keep SDK calls out of widgets. Adapt the original read-only reference at NutriMate main 3bf308b, especially nutrition_calculator.dart and physical_activity_calculator.dart. Verify the actual Android SDK, Flutter and package constraints before pinning dependencies.
+
+| Area | Decision | Reason and trade-off | Requirements |
+| --- | --- | --- | --- |
+| Diary | Date-keyed records and derived rollups | One source of truth makes swipe, undo and backdating consistent | RF-1–6 |
+| Capture | camera with image_picker gallery and an ephemeral draft | Custom shutter layout and no permanent photo store | RF-2–5 |
+| AI | Firebase AI Logic with a stable multimodal Gemini Flash model available in the chosen project, configurable model ID and App Check | Reuses the existing integration without embedding a provider secret. Requires a separate project configuration and quota check | RF-3–5 |
+| Body and targets | Separate time series, versioned pure functions and daily snapshots | Preserves prior days when a profile changes | RF-7–9 |
+| Activity | health plugin plus a narrow Android bridge if aggregation or interval data is unavailable | Prefer platform aggregates over raw step sums | RF-10–12 |
+| Water and reminders | Timestamped water events, flutter_local_notifications and local time zone scheduling | No push server. Android may delay inexact alarms | RF-13–15 |
+| Progress | Derive binary results from events and target snapshots, draw dots and lines with CustomPainter | No analytics backend or chart dependency | RF-16 |
+
+## Data contracts
+
+Use stable IDs for writes, local YYYY-MM-DD keys for diaries, UTC instants and original zone offsets for timed sessions. Use kg, cm, g, ml and kcal. Retain precision until display. Reject non-finite values and invalid dates. Support a single weight and circumference set per day, with explicit replacement on duplicate.
+
+- Profile stores birth date, sex coefficient, height, usual non-workout activity, fitness goal, weight and body fat goals, quick volume, per-target overrides and optional exercise percentage.
+- Day stores profile revision, formula version, resolved base targets and applicable adjustment policy. Recalculate today and future dates on edits. Resolve backdated entries from the effective revision for that date. Flag missing baselines as unknown. Recompute the exercise delta for the affected day only.
+- Dish stores ID, day, category, English title, energy and three macros. Water stores ID, day, timestamp and actual volume. Changing quick add leaves old volumes intact.
+- Weight and measurements have independent dates. Store raw circumferences, height at measurement, method version and estimated percentage. A weight-only entry never invents new circumference readings.
+- Workout stores source, external ID, start/end, sport, intensity, distance if present, active energy, method and sync status. Store daily step aggregates separately. Keep deletion markers for ignored imports.
+- Reminder stores kind, enabled flag, local time and optional end time. Use deterministic IDs per date and slot.
+
+## Capture and data flow
+
+Keep the original image, current estimate and correction context only during the draft. Send image bytes to the configured AI provider for analysis. Explicitly request an English title and numeric kcal, proteinG, carbsG and fatG for the entire dish, with a non-food response. Validate schema and nonnegative values. Treat corrections as edits to the current proposal. Reject stale replies. On failure allow retry. Commit once by draft ID. Release temporary app-owned files on save, cancel and failed-session cleanup. Never delete a gallery original. Exclude images from logs and diary storage. Provider processing is separate from local retention.
+
+## Integration checks
+
+Request only the Health Connect read permissions needed for supported sessions, steps, active energy and optional distance. Sync on foreground and refresh. Read steps using the aggregate API. Match source and record ID first, then reconcile overlapping equivalent imports against manual sessions. Never sum two sources for the same workout. Split overnight durations at local midnight. Mark missing energy pending instead of treating it as zero. Keep manual logs usable if permission is denied.
+
+Schedule local occurrences for Weight 06:20, Breakfast 06:40, Brunch 07:20, Lunch 15:00 and Dinner 21:00. Cancel matching remaining alerts after a save. Restore future alerts on deletion of the last matching entry. Water runs from 06:00 through 22:00 every two hours, nine slots, independently of consumption. Refresh on preference changes, reboot, time zone changes and app resume. Use ongoing daily schedules with date-specific exceptions so reminders continue without reopening the app. Request notification permission where required. Document delivery delays on the test device.
+
+## Verification
+
+Write tests during each feature and execute the relevant group once the feature is complete. Use a fixed clock, fake AI, deterministic activity fixtures and a test repository. Run flutter analyze and flutter test at integration. Validate camera, gallery, permissions, background alerts and Health Connect on Android. Record RF-by-RF outcomes and unresolved failures before release.
+
+## References
+
+- [Structured AI output](https://firebase.google.com/docs/ai-logic/generate-structured-output) and [App Check](https://firebase.google.com/docs/ai-logic/security-checklist)
+- [Health Connect aggregation](https://developer.android.com/health-and-fitness/health-connect/aggregate-data)
+- [Android alarms](https://developer.android.com/develop/background-work/services/alarms) and [notification permission](https://developer.android.com/develop/ui/views/notifications/notification-permission)
+
+## Persistence · RF-1–16
+
+Use Cloud Firestore with [anonymous Firebase Auth](https://firebase.google.com/docs/auth/flutter/anonymous-auth). On launch reuse the current UID or establish it once without login UI. Use users/{uid} with day, event, profile revision and preference subcollections. Restrict reads and writes to the authenticated owner, deny anonymous access to other paths, validate types and test with two UIDs in the emulator. Never use public rules. Use only the dedicated [NutriMate Minimalist](https://console.firebase.google.com/project/minimalist-nm-onyx/overview) project (minimalist-nm-onyx). Never target NutriMateHCI. Batch related writes. Show pending or failed saves and retry with the same ID.
+
+Anonymous access persists across normal restarts. Clearing app data, losing the device or reinstalling can lose access to the original UID. Cloud storage alone does not provide account recovery. Do not silently interpret a new empty account as a successful restore. Establish a recovery or export option before relying on long-term history.
+
+## Calculation decisions and validation gates
+
+These are product estimates for an adult profile. The numerical policies below are proposals pending validation, not clinical targets. Keep all policy constants together. Do not infer defaults from the prototype.
+
+1. Estimate resting kcal/day using [Mifflin–St Jeor](https://pubmed.ncbi.nlm.nih.gov/2305711/) with kg, cm and completed years. Use 10 × kg + 6.25 × cm − 5 × age + coefficient (+5 or −161). Multiply by the original activity factor mapped to ordinary activity excluding recorded workouts. Reference goal multipliers are 0.85, 1 and 1.10 for loss, maintenance and muscle gain. Review these inherited assumptions before enabling them. Original macro energy shares are 25/45/30 with 4/4/9 kcal per gram. Resolve custom base kcal first, then individual overrides. Warn about conflicting totals without overwriting manual choices.
+2. Follow the [Fit Generation circumference method](https://fitgeneration.es/calculadora/porcentaje-grasa-corporal/) using neck, waist, height and hips for the female equation. Verify units, measurement sites and two known results against the [published equation](https://fitgeneration.es/wp-content/uploads/2023/06/Imagen22.png) before shipping. Reject impossible inputs and never substitute the demo percentage.
+3. [EFSA water references](https://doi.org/10.2903/j.efsa.2010.1459) cover water in food and all beverages. They cannot directly determine an individual plain-water target. Propose a profile-based starting point using the age/sex reference and a user-confirmed share for plain water. Keep it editable and constant across workouts. Do not invent a height or weight correction. Confirm the share during setup before scoring water.
+4. Calculate net active kcal as (MET − 1) × 3.5 × kg × minutes / 200 for supported calculators. Verify sport-specific inputs in the reference code. Use Health Connect active kcal only as fallback for unsupported calculators. Steps remain informational because routine movement is in the baseline. Exclude duplicated sessions and subtract only overlapping usual activity above rest. If the overlap cannot be determined, flag the estimate for review.
+5. Apply one partial credit to eligible active kcal. [Compensation research](https://pubmed.ncbi.nlm.nih.gov/34453886/) does not establish a personal percentage per workout. A testable product heuristic is 25%, 40% or 50% for loss, maintenance or gain, respectively, with activity level reflected in the baseline and session intensity reflected in eligible energy. These are illustrative settings requiring review, not evidence-based prescriptions. Manual adjustment replaces the fraction. Support reset. Scale daily macro budgets by adjusted kcal divided by base kcal. Preserve saved base overrides. Never subtract exercise from intake or adjust water.
+6. Score at local day end only if at least one dish exists. Overall Met requires calories, protein and water all Met. Carbs and fat are independent. With a valid target and no water entries, recorded water is zero. Missing targets stay unassessed. Recalculate after historical edits. Proposed display tolerances are ±10% for calories, at least 90% for protein, ±20% for carbs and fat, and the full water goal. Test inclusive boundaries. These are UI tolerances only.
+
+### Acceptance fixtures
+
+| Scenario | Expected behavior |
+| --- | --- |
+| 2,000 base kcal, 500 eligible active kcal, explicit 40% override | 2,200 kcal, macro budgets ×1.10, water unchanged |
+| Same workout imported twice, steps overlap | Same adjustment as a single session |
+| Weight changes while protein is manual | Automatic targets refresh, manual base protein persists, yesterday stays unchanged |
+| Lunch only, before midnight | No overall result |
+| Closed day with food, calories/protein/water met, fat missed | Overall Met and fat Not met |
+| Water only, no meals | No global result |
+| New profile without measurements | No invented body fat estimate |

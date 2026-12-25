@@ -1,6 +1,6 @@
 # Spec 001 — NutriMate Minimalist
 
-Interview draft
+Functional baseline · Onyx design approved
 
 ## Context and goal
 Log meals from photos and check daily goals in a few taps. Encourage a consistent water-drinking habit.
@@ -30,10 +30,10 @@ Lucía is the sole user. External services include an image analysis service and
 - RF-13. WHEN the user taps the single quick-add button, the system shall log the configured volume of water (250 ml by default). The user shall be able to change this volume and review past entries. Only water counts.
 - RF-14. The system shall offer configurable daily reminders for Weight (06:20), Breakfast (06:40), Brunch (07:20), Lunch (15:00) and Dinner (21:00). IF a matching entry already exists for that day, THEN the system shall skip that reminder.
 - RF-15. WHILE water reminders are enabled, the system shall send them every two hours, by default from 06:00 through 22:00 inclusive, even after the user meets the water target.
-- RF-16. The system shall show weekly and monthly charts with a binary result (Met or Not met) for each tracked goal and for the day overall. It shall show no scores, percentages or intermediate ratings for goal attainment. Days without entries shall remain unassessed.
+- RF-16. The system shall show weekly and monthly charts with a binary result (Met or Not met) for each tracked goal and for the day overall. It shall show no scores, percentages or intermediate ratings for goal attainment. The system shall assess the day overall only after local day end and only if at least one dish was logged. Overall Met requires calories, protein and water all to be Met. Carbohydrate and fat results remain independent. Days without entries shall remain unassessed.
 
 ## Non-functional requirements
-Android only, built with Flutter and Dart. The interface and documentation use English. Internet access is assumed. Firebase is a candidate for persistence, pending technical planning.
+Android only, built with Flutter and Dart. The interface and documentation use English. Internet access is assumed. The system shall persist diary entries in a dedicated Firebase project without a visible sign-in flow.
 
 ## Edge cases
 - Canceling capture or failing to analyze a photo must leave existing dishes intact.
@@ -46,6 +46,6 @@ User-facing accounts, social features, recipes, food catalogs, barcodes, pantry,
 ## Definition of done
 Write tests alongside implementation. At the end of each feature, run the relevant tests, check the covered RFs and record the results. Fix failures and rerun affected tests before marking the feature complete. For final validation, account for every RF and demonstrate the diary, corrections, synchronization, targets, reminders and statistics on Android. Verify that diary entries retain no photos.
 
-## Open questions
+## Technical validation
 - [OPEN DESIGN DECISION] Review evidence for water targets, exercise compensation and macro allocation. Define how to handle missing or overlapping activity data and verify the rules against representative days.
-- [OPEN DESIGN DECISION] Define the thresholds for each metric and the rule for the overall binary result, including partially logged days.
+- Validate the proposed per-metric tolerances in [the plan](plan.md) before implementation.
