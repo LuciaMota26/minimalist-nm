@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'data/events.dart';
 import 'onyx.dart';
 
 void main() => runApp(const NutriMate());
@@ -64,19 +65,13 @@ class TabContent extends StatelessWidget {
         Text(page.label, style: theme.textTheme.headlineLarge),
         const SizedBox(height: 24),
         if (page == TabPage.diary)
-          for (final meal in [
-            'Breakfast',
-            'Brunch',
-            'Lunch',
-            'Snack',
-            'Dinner',
-          ])
+          for (final meal in Meal.values)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Card(
                 child: ListTile(
                   minTileHeight: 74,
-                  title: Text(meal),
+                  title: Text(meal.label),
                   trailing: const Text('—'),
                 ),
               ),
