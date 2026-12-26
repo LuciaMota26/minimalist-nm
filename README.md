@@ -32,3 +32,13 @@ firebase emulators:exec --project demo-onyx --only "auth,firestore" "node tool/c
 ```
 
 The test uses only local emulators. Deploy rules explicitly to minimalist-nm-onyx after tests pass. The initial rules allow the owner's creation marker and typed water events. Extend schemas and tests as new features land.
+
+## Android emulator troubleshooting
+
+If Pixel_10 shows a black screen after installation, close that virtual device and cold boot it with software graphics. This worked on the Android 37.2 emulator without changing Flutter rendering or clearing device data.
+
+```powershell
+& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd Pixel_10 -no-snapshot-load -gpu software
+```
+
+Wait for the launcher before running Flutter. The first Firebase connection may show a loading indicator.

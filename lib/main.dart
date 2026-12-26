@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'data/events.dart';
 import 'data/firebase_gate.dart';
 import 'onyx.dart';
+import 'diary.dart';
+import 'data/day_key.dart';
 
 void main() => runApp(const FirebaseGate(child: NutriMate()));
 
@@ -19,12 +21,22 @@ enum TabPage {
 }
 
 class NutriMate extends StatefulWidget {
-  const NutriMate({super.key});
+  const NutriMate({
+    super.key,
+    this.clock = const DiaryClock(),
+    this.dishes,
+    this.targets,
+  });
+  final DiaryClock clock;
+  final EventRepository<Dish>? dishes;
+  final Targets? Function(DayKey)? targets;
   @override
   State<NutriMate> createState() => _NutriMateState();
 }
 
 class _NutriMateState extends State<NutriMate> {
+  late final repository = widget.dishes ?? MemoryRepository<Dish>();
+  DayKey? chosen;
   TabPage selected = TabPage.diary;
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -37,7 +49,16 @@ class _NutriMateState extends State<NutriMate> {
           index: selected.index,
           children: [
             for (final page in TabPage.values)
-              TabContent(key: ValueKey(page), page: page),
+              TabContent(
+                key: ValueKey(page),
+                page: page,
+                day: chosen ?? widget.clock.today,
+                today: widget.clock.today,
+                select: (d) =>
+                    setState(() => chosen = d == widget.clock.today ? null : d),
+                repository: repository,
+                targets: widget.targets?.call(chosen ?? widget.clock.today),
+              ),
           ],
         ),
       ),
@@ -55,7 +76,19 @@ class _NutriMateState extends State<NutriMate> {
 }
 
 class TabContent extends StatelessWidget {
-  const TabContent({super.key, required this.page});
+  const TabContent({
+    super.key,
+    required this.page,
+    required this.day,
+    required this.today,
+    required this.select,
+    required this.repository,
+    this.targets,
+  });
+  final DayKey day, today;
+  final ValueChanged<DayKey> select;
+  final EventRepository<Dish> repository;
+  final Targets? targets;
   final TabPage page;
   @override
   Widget build(BuildContext context) {
@@ -63,20 +96,13 @@ class TabContent extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(Onyx.gutter),
       children: [
-        Text(page.label, style: theme.textTheme.headlineLarge),
+        if (page.index < 3)
+          DayHeader(title: page.label, day: day, today: today, select: select)
+        else
+          Text(page.label, style: theme.textTheme.headlineLarge),
         const SizedBox(height: 24),
         if (page == TabPage.diary)
-          for (final meal in Meal.values)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Card(
-                child: ListTile(
-                  minTileHeight: 74,
-                  title: Text(meal.label),
-                  trailing: const Text('—'),
-                ),
-              ),
-            )
+          Diary(day: day, repository: repository, targets: targets)
         else
           Card(
             child: Padding(
@@ -86,8 +112,8 @@ class TabContent extends StatelessWidget {
                   Icon(page.icon, size: 32, color: theme.colorScheme.primary),
                   const SizedBox(height: 12),
                   Text(switch (page) {
-                    TabPage.water => 'No water logged today',
-                    TabPage.activity => 'No workouts logged today',
+                    TabPage.water => 'No water logged',
+                    TabPage.activity => 'No workouts logged',
                     TabPage.progress => 'No measurements yet',
                     TabPage.settings => 'Profile not configured',
                     TabPage.diary => '',

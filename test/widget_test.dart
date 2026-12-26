@@ -6,6 +6,7 @@ import 'package:minimalist_nm/onyx.dart';
 void main() {
   testWidgets('Diary opens with all five meals', (tester) async {
     await tester.pumpWidget(const NutriMate());
+    await tester.pumpAndSettle();
     for (final meal in ['Breakfast', 'Brunch', 'Lunch', 'Snack', 'Dinner']) {
       expect(find.text(meal), findsOneWidget);
     }
