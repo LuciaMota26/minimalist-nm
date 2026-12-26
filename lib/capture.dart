@@ -9,6 +9,8 @@ import 'package:path_provider/path_provider.dart';
 import 'data/day_key.dart';
 import 'data/events.dart';
 import 'onyx.dart';
+import 'estimate_panel.dart';
+import 'data/estimate.dart';
 
 abstract interface class PhotoSource {
   Future<void> open();
@@ -88,10 +90,12 @@ class CaptureSheet extends StatefulWidget {
     required this.meal,
     required this.day,
     required this.source,
+    this.estimator = const GeminiEstimator(),
   });
   final Meal meal;
   final DayKey day;
   final PhotoSource source;
+  final MealEstimator estimator;
   @override
   State<CaptureSheet> createState() => _CaptureSheetState();
 }
@@ -194,7 +198,12 @@ class _CaptureSheetState extends State<CaptureSheet>
     final side = (MediaQuery.sizeOf(context).height * .51).clamp(170.0, 430.0);
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(22, 12, 22, 22),
+        padding: EdgeInsets.fromLTRB(
+          22,
+          12,
+          22,
+          22 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -243,7 +252,7 @@ class _CaptureSheetState extends State<CaptureSheet>
               borderRadius: Onyx.corner,
               child: Container(
                 color: Colors.black,
-                height: side,
+                height: image == null ? side : 150,
                 width: double.infinity,
                 alignment: Alignment.center,
                 child: image != null
@@ -278,15 +287,10 @@ class _CaptureSheetState extends State<CaptureSheet>
             ),
             const SizedBox(height: 20),
             if (image != null)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  TextButton(onPressed: _start, child: const Text('Retake')),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Close preview'),
-                  ),
-                ],
+              EstimatePanel(
+                photo: image,
+                retake: _start,
+                estimator: widget.estimator,
               )
             else
               Row(

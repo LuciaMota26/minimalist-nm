@@ -42,3 +42,9 @@ If Pixel_10 shows a black screen after installation, close that virtual device a
 ```
 
 Wait for the launcher before running Flutter. The first Firebase connection may show a loading indicator.
+
+## Meal estimates
+
+Firebase AI Logic uses the Gemini Developer API with App Check. The default model is gemini-3.5-flash-lite. To test another compatible multimodal model, use flutter run --dart-define=GEMINI_MODEL=MODEL_ID. It must support structured JSON and minimal thinking.
+
+Opening a captured or selected image for estimation sends a normalized copy to Gemini. A correction sends the image again with the current draft and correction history. The app does not store photos in the diary. Estimates are approximate. Requests time out after 45 seconds. Retry keeps the last successful draft.

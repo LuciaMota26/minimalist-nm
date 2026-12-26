@@ -10,7 +10,7 @@ Each item is intended as a short work session. Split integration work if device 
 ## Diary
 - [x] T04 · RF-1–2 · Build date navigation, dial, bars and cards. Done when changing days updates all totals.
 - [x] T05 · RF-2 · Add camera and gallery. Done when denial, cancel and selection work on device.
-- [ ] T06 · RF-3–4 · Connect structured image analysis and corrections. Done when Spanish changes revise one English draft and bad responses allow retry.
+- [x] T06 · RF-3–4 · Connect structured image analysis and corrections. Done when Spanish changes revise one English draft and bad responses allow retry.
 - [ ] T07 · RF-5–6 · Save, swipe and undo. Done when multiple dishes survive restart and no photo remains in app storage.
 
 ## Profile and targets

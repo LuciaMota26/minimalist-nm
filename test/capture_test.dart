@@ -1,3 +1,5 @@
+import 'package:minimalist_nm/data/estimate.dart';
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -7,6 +9,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:minimalist_nm/capture.dart';
 import 'package:minimalist_nm/data/day_key.dart';
 import 'package:minimalist_nm/data/events.dart';
+
+class OfflineEstimator implements MealEstimator {
+  @override
+  Future<Estimate> analyze(
+    Uint8List photo,
+    Estimate? previous,
+    List<String> corrections,
+  ) async => throw const NotFood();
+}
 
 class FakePhotos implements PhotoSource {
   bool denied = false, cancel = false, released = false;
@@ -45,6 +56,7 @@ void main() {
             meal: Meal.dinner,
             day: DayKey(2026, 1, 2),
             source: source,
+            estimator: OfflineEstimator(),
           ),
         ),
       ),
