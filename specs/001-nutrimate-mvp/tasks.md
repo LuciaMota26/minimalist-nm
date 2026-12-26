@@ -3,7 +3,7 @@
 Each item is intended as a short work session. Split integration work if device or provider setup takes longer. Define tests with the code and run them at each feature boundary. Check items only after verification.
 
 ## Foundation
-- [ ] T01 · RF-1–16 · Create Android Flutter project and Onyx tokens. Done when the app launches with the five tabs.
+- [x] T01 · RF-1–16 · Create Android Flutter project and Onyx tokens. Done when the app launches with the five tabs.
 - [ ] T02 · RF-1–16 · Define day keys, repositories, clock and fake data. Done when dates isolate events.
 - [ ] T03 · RF-1–16 · Register Android in the existing minimalist-nm-onyx project and configure anonymous Auth, Firestore and App Check. Done when restarts preserve the UID and a second UID cannot read the first diary.
 
