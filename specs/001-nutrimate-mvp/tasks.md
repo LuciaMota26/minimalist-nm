@@ -5,7 +5,7 @@ Each item is intended as a short work session. Split integration work if device 
 ## Foundation
 - [x] T01 · RF-1–16 · Create Android Flutter project and Onyx tokens. Done when the app launches with the five tabs.
 - [x] T02 · RF-1–16 · Define day keys, repositories, clock and fake data. Done when dates isolate events.
-- [ ] T03 · RF-1–16 · Register Android in the existing minimalist-nm-onyx project and configure anonymous Auth, Firestore and App Check. Done when restarts preserve the UID and a second UID cannot read the first diary.
+- [x] T03 · RF-1–16 · Register Android in the existing minimalist-nm-onyx project and configure anonymous Auth, Firestore and App Check. Done when restarts preserve the UID and a second UID cannot read the first diary.
 
 ## Diary
 - [ ] T04 · RF-1–2 · Build date navigation, dial, bars and cards. Done when changing days updates all totals.

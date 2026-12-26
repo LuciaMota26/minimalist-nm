@@ -14,3 +14,21 @@ Run `flutter analyze` and `flutter test` at feature boundaries.
 - [Specification](specs/001-nutrimate-mvp/spec.md)
 - [Technical plan](specs/001-nutrimate-mvp/plan.md)
 - [Implementation checklist](specs/001-nutrimate-mvp/tasks.md)
+
+## Firebase development setup
+
+The Android app uses the independent minimalist-nm-onyx project and the default Firestore database in eur3. Use a Firebase CLI session with project access. Restore the ignored Android configuration after cloning with:
+
+```powershell
+firebase apps:sdkconfig ANDROID 1:734466380825:android:a9c5fcd9bcefa04d244688 --project minimalist-nm-onyx --out android/app/google-services.json
+```
+
+Debug builds use App Check's debug provider. Register each development device privately in App Check. Never commit a debug token. Release builds select Play Integrity and require a properly signed and registered app before enabling enforcement. Anonymous Auth retains the identity across normal restarts. Clearing app storage or reinstalling may make the diary inaccessible.
+
+Run the owner-isolation checks with Node, Java and the Firebase CLI:
+
+```powershell
+firebase emulators:exec --project demo-onyx --only "auth,firestore" "node tool/check_rules.mjs"
+```
+
+The test uses only local emulators. Deploy rules explicitly to minimalist-nm-onyx after tests pass. The initial rules allow the owner's creation marker and typed water events. Extend schemas and tests as new features land.

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 import 'data/events.dart';
+import 'data/firebase_gate.dart';
 import 'onyx.dart';
 
-void main() => runApp(const NutriMate());
+void main() => runApp(const FirebaseGate(child: NutriMate()));
 
 enum TabPage {
   diary('Diary', Icons.menu_book_outlined),
