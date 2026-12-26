@@ -10,7 +10,7 @@ async function signup(){
 }
 const a=await signup(),b=await signup();
 assert.notEqual(a.localId,b.localId);
-const url='http://'+db+'/v1/projects/demo-onyx/databases/(default)/documents/users/'+a.localId+'/days/2026-01-02/events/sample';
+let url='http://'+db+'/v1/projects/demo-onyx/databases/(default)/documents/users/'+a.localId+'/days/2026-01-02/events/sample';
 const fields={type:{stringValue:'water'},ml:{integerValue:'250'},recordedAt:{timestampValue:new Date().toISOString()},offsetMinutes:{integerValue:'60'}};
 async function check(user,method,status,data=fields){
  const r=await fetch(url,{method,headers:{'content-type':'application/json',...(user?{authorization:'Bearer '+user.idToken}:{})},body:method==='PATCH'?JSON.stringify({fields:data}):undefined});
@@ -25,3 +25,20 @@ await check(b,'DELETE',403);
 await check(a,'PATCH',403,{...fields,ml:{integerValue:'-1'}});
 await check(a,'DELETE',200);
 console.log('PASS: owner, second UID, unauthenticated access and invalid data');
+
+url=url.replace('/events/sample','/dishes/sample');
+const dish={meal:{stringValue:'lunch'},title:{stringValue:'Rice bowl'},kcal:{doubleValue:340.5},proteinG:{doubleValue:12},carbsG:{doubleValue:56},fatG:{doubleValue:7}};
+await check(a,'PATCH',403,{...dish,photo:{stringValue:'unexpected'}});
+await check(a,'PATCH',403,{...dish,meal:{stringValue:'other'}});
+await check(a,'PATCH',403,{...dish,fatG:{doubleValue:-1}});
+await check(b,'PATCH',403,dish);
+await check(a,'PATCH',200,dish);
+await check(a,'GET',200);
+await check(a,'PATCH',403,{...dish,title:{stringValue:'Edited'}});
+await check(b,'GET',403);
+await check(null,'GET',403);
+await check(b,'DELETE',403);
+await check(a,'DELETE',200);
+await check(a,'PATCH',200,dish);
+await check(a,'DELETE',200);
+console.log('PASS: immutable dishes, strict schema, owner-only access, delete and restore');

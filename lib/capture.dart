@@ -71,18 +71,22 @@ class AndroidPhotos implements PhotoSource {
   }
 }
 
-Future<void> openCapture(BuildContext context, Meal meal, DayKey day) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Onyx.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-      ),
-      builder: (_) =>
-          CaptureSheet(meal: meal, day: day, source: AndroidPhotos()),
-    );
+Future<void> openCapture(
+  BuildContext context,
+  Meal meal,
+  DayKey day,
+  Future<void> Function(Estimate) save,
+) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  backgroundColor: Onyx.surface,
+  shape: const RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+  ),
+  builder: (_) =>
+      CaptureSheet(meal: meal, day: day, source: AndroidPhotos(), save: save),
+);
 
 class CaptureSheet extends StatefulWidget {
   const CaptureSheet({
@@ -90,11 +94,13 @@ class CaptureSheet extends StatefulWidget {
     required this.meal,
     required this.day,
     required this.source,
+    this.save,
     this.estimator = const GeminiEstimator(),
   });
   final Meal meal;
   final DayKey day;
   final PhotoSource source;
+  final Future<void> Function(Estimate)? save;
   final MealEstimator estimator;
   @override
   State<CaptureSheet> createState() => _CaptureSheetState();
@@ -291,6 +297,7 @@ class _CaptureSheetState extends State<CaptureSheet>
                 photo: image,
                 retake: _start,
                 estimator: widget.estimator,
+                save: widget.save,
               )
             else
               Row(

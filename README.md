@@ -31,7 +31,7 @@ Run the owner-isolation checks with Node, Java and the Firebase CLI:
 firebase emulators:exec --project demo-onyx --only "auth,firestore" "node tool/check_rules.mjs"
 ```
 
-The test uses only local emulators. Deploy rules explicitly to minimalist-nm-onyx after tests pass. The initial rules allow the owner's creation marker and typed water events. Extend schemas and tests as new features land.
+The test uses only local emulators. Deploy rules explicitly to minimalist-nm-onyx after tests pass. Rules cover the owner's creation marker, typed water events and immutable daily dishes. Swipe left on a dish title to delete it. Undo restores that same dish on its original date. Extend schemas and tests as new features land.
 
 ## Android emulator troubleshooting
 

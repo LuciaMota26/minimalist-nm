@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -112,8 +113,9 @@ class _DiaryState extends State<Diary> {
       }
       if (state.hasError) {
         return TextButton(
-          onPressed: () =>
-              setState(() => data = widget.repository.read(widget.day)),
+          onPressed: () => setState(() {
+            data = widget.repository.read(widget.day);
+          }),
           child: const Text('Could not load diary · Retry'),
         );
       }
@@ -231,12 +233,106 @@ class _DiaryState extends State<Diary> {
       ),
     ],
   );
+  void _refresh(DayKey day) {
+    if (mounted && widget.day == day) {
+      setState(() {
+        data = widget.repository.read(day);
+      });
+    }
+  }
+
+  Future<void> _capture(Meal meal) async {
+    final day = widget.day;
+    final repo = widget.repository;
+    final random = math.Random.secure();
+    final id =
+        '${DateTime.now().microsecondsSinceEpoch}-${base64Url.encode(List.generate(12, (_) => random.nextInt(256)))}';
+    await openCapture(context, meal, day, (draft) async {
+      await repo.put(
+        Dish(
+          id,
+          day,
+          meal: meal,
+          title: draft.title,
+          kcal: draft.kcal,
+          proteinG: draft.proteinG,
+          carbsG: draft.carbsG,
+          fatG: draft.fatG,
+        ),
+      );
+      _refresh(day);
+    });
+  }
+
+  final _pending = <String>{};
+  Future<void> _change(Dish dish, {required bool remove}) async {
+    if (!_pending.add(dish.id)) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      if (remove) {
+        await widget.repository.remove(dish.day, dish.id);
+      } else {
+        await widget.repository.put(dish);
+      }
+      _refresh(dish.day);
+      if (remove && mounted) {
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('${dish.title} removed'),
+            action: SnackBarAction(
+              label: 'Undo',
+              onPressed: () => _change(dish, remove: false),
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              remove ? 'Could not remove dish' : 'Could not restore dish',
+            ),
+            action: SnackBarAction(
+              label: 'Retry',
+              onPressed: () => _change(dish, remove: remove),
+            ),
+          ),
+        );
+      }
+    } finally {
+      _pending.remove(dish.id);
+    }
+  }
+
+  Widget _entry(Dish dish) => Dismissible(
+    key: ValueKey('${dish.day}/${dish.id}'),
+    direction: DismissDirection.endToStart,
+    background: const ColoredBox(
+      color: Onyx.missed,
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: Icon(Icons.delete_outline, color: Colors.black),
+      ),
+    ),
+    confirmDismiss: (_) async {
+      await _change(dish, remove: true);
+      // The repository refresh removes the row after acknowledgement.
+      return false;
+    },
+    child: Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Text(dish.title, style: Theme.of(context).textTheme.bodySmall),
+    ),
+  );
   Widget _card(Meal meal, Iterable<Dish> entries) => Padding(
     padding: const EdgeInsets.only(top: 10),
     child: Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => openCapture(context, meal, widget.day),
+        onTap: () => _capture(meal),
         child: Container(
           constraints: const BoxConstraints(minHeight: 74),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
@@ -262,14 +358,7 @@ class _DiaryState extends State<Diary> {
                       meal.label,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    for (final dish in entries)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          dish.title,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ),
+                    for (final dish in entries) _entry(dish),
                   ],
                 ),
               ),

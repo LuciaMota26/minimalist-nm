@@ -1,12 +1,29 @@
 import 'package:flutter/material.dart';
 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+import 'data/firestore_dishes.dart';
 import 'data/events.dart';
 import 'data/firebase_gate.dart';
 import 'onyx.dart';
 import 'diary.dart';
 import 'data/day_key.dart';
 
-void main() => runApp(const FirebaseGate(child: NutriMate()));
+void main() => runApp(
+  FirebaseGate(
+    child: Builder(
+      builder: (_) {
+        final uid = FirebaseAuth.instance.currentUser!.uid;
+        return NutriMate(
+          dishes: FirestoreDishes(
+            FirebaseFirestore.instance.collection('users').doc(uid),
+          ),
+        );
+      },
+    ),
+  ),
+);
 
 enum TabPage {
   diary('Diary', Icons.menu_book_outlined),
