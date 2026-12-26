@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'data/day_key.dart';
 import 'data/events.dart';
 import 'onyx.dart';
+import 'capture.dart';
 
 typedef Targets = ({double kcal, double protein, double carbs, double fat});
 
@@ -233,50 +234,56 @@ class _DiaryState extends State<Diary> {
   Widget _card(Meal meal, Iterable<Dish> entries) => Padding(
     padding: const EdgeInsets.only(top: 10),
     child: Card(
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 74),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-        child: Row(
-          children: [
-            Icon(
-              switch (meal) {
-                Meal.breakfast => Icons.coffee_outlined,
-                Meal.brunch => Icons.wb_twilight_outlined,
-                Meal.lunch => Icons.ramen_dining_outlined,
-                Meal.snack => Icons.apple_outlined,
-                Meal.dinner => Icons.dark_mode_outlined,
-              },
-              size: 22,
-              color: entries.isEmpty ? Onyx.muted : Onyx.text,
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    meal.label,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  for (final dish in entries)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        dish.title,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                ],
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => openCapture(context, meal, widget.day),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 74),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          child: Row(
+            children: [
+              Icon(
+                switch (meal) {
+                  Meal.breakfast => Icons.coffee_outlined,
+                  Meal.brunch => Icons.wb_twilight_outlined,
+                  Meal.lunch => Icons.ramen_dining_outlined,
+                  Meal.snack => Icons.apple_outlined,
+                  Meal.dinner => Icons.dark_mode_outlined,
+                },
+                size: 22,
+                color: entries.isEmpty ? Onyx.muted : Onyx.text,
               ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              entries.isEmpty
-                  ? '—'
-                  : '${_sum(entries, (d) => d.kcal).round()} kcal',
-              style: TextStyle(color: entries.isEmpty ? Onyx.muted : Onyx.text),
-            ),
-          ],
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      meal.label,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    for (final dish in entries)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          dish.title,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                entries.isEmpty
+                    ? '—'
+                    : '${_sum(entries, (d) => d.kcal).round()} kcal',
+                style: TextStyle(
+                  color: entries.isEmpty ? Onyx.muted : Onyx.text,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ),
