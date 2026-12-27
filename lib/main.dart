@@ -8,6 +8,7 @@ import 'data/events.dart';
 import 'data/firebase_gate.dart';
 import 'onyx.dart';
 import 'body_section.dart';
+import 'water_section.dart';
 import 'data/body_store.dart';
 import 'diary.dart';
 import 'data/day_key.dart';
@@ -75,6 +76,7 @@ class _NutriMateState extends State<NutriMate> {
               TabContent(
                 key: ValueKey(page),
                 page: page,
+                clock: widget.clock,
                 day: chosen ?? widget.clock.today,
                 today: widget.clock.today,
                 select: (d) =>
@@ -112,6 +114,7 @@ class TabContent extends StatelessWidget {
   const TabContent({
     super.key,
     required this.page,
+    required this.clock,
     required this.day,
     required this.today,
     required this.select,
@@ -127,6 +130,7 @@ class TabContent extends StatelessWidget {
   final EventRepository<Dish> repository;
   final Targets? targets;
   final TabPage page;
+  final DiaryClock clock;
   final BodyStore body;
   final Future<void> loaded;
   final VoidCallback refresh, retry;
@@ -163,7 +167,9 @@ class TabContent extends StatelessWidget {
               );
             },
           )
-        else if (page == TabPage.progress || page == TabPage.settings)
+        else if (page == TabPage.water ||
+            page == TabPage.progress ||
+            page == TabPage.settings)
           FutureBuilder<void>(
             future: loaded,
             builder: (context, state) {
@@ -175,6 +181,16 @@ class TabContent extends StatelessWidget {
               }
               if (state.connectionState != ConnectionState.done) {
                 return const Center(child: CircularProgressIndicator());
+              }
+              if (page == TabPage.water) {
+                return WaterSection(
+                  key: ValueKey(day),
+                  day: day,
+                  clock: clock,
+                  store: body.water,
+                  target: body.targetsOn(day).values[Metric.water],
+                  changed: refresh,
+                );
               }
               return BodySection(
                 store: body,

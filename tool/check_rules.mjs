@@ -23,7 +23,10 @@ await check(null,'GET',403);
 await check(b,'PATCH',403);
 await check(b,'DELETE',403);
 await check(a,'PATCH',403,{...fields,ml:{integerValue:'-1'}});
+await check(a,'PATCH',403,{...fields,ml:{integerValue:'330'}});
 await check(a,'DELETE',200);
+await check(a,'PATCH',403,{...fields,ml:{integerValue:'0'}});
+await check(a,'PATCH',403,{...fields,type:{stringValue:'coffee'}});
 console.log('PASS: owner, second UID, unauthenticated access and invalid data');
 
 url=url.replace('/events/sample','/dishes/sample');
@@ -69,3 +72,12 @@ for (const [collection,valid,invalid] of [
   await check(null,'GET',403);
 }
 console.log('PASS: independent body histories and profile ownership');
+url=root+'/preferences/water';
+await check(a,'PATCH',200,{ml:{integerValue:'330'}});
+await check(a,'PATCH',200,{ml:{integerValue:'250'}});
+await check(a,'GET',200);
+await check(b,'GET',403);
+await check(b,'PATCH',403,{ml:{integerValue:'330'}});
+await check(a,'PATCH',403,{ml:{integerValue:'0'}});
+await check(a,'PATCH',403,{ml:number(1.5)});
+console.log('PASS: immutable water entries and private quick volume');

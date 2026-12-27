@@ -5,6 +5,7 @@ import 'data/day_key.dart';
 import 'data/events.dart';
 import 'onyx.dart';
 import 'target_settings.dart';
+import 'water_section.dart';
 
 enum BodyForm { profile, weight, tape }
 
@@ -63,6 +64,7 @@ class BodySection extends StatelessWidget {
               onTap: () => _open(context, BodyForm.profile),
             ),
           ),
+          WaterSetting(store: store.water, changed: changed),
           TargetSettings(store: store, today: today, changed: changed),
         ],
       );

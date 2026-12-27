@@ -17,7 +17,7 @@ Each item is intended as a short work session. Split integration work if device 
 - [x] T08 · RF-7–8 · Create profile, goals and independent histories. Done when logging weight needs no tape measurements.
 - [x] T09 · RF-8 · Validate circumference method. Done when reference fixtures match within rounding.
 - [x] T10 · RF-9 · Implement approved base targets and resets. Done when mixed overrides and historical snapshots pass.
-- [ ] T11 · RF-13 · Add water log and quick volume. Done when historical volumes and targets survive settings changes.
+- [x] T11 · RF-13 · Add water log and quick volume. Done when historical volumes and targets survive settings changes.
 
 ## Movement
 - [ ] T12 · RF-10–11 · Adapt workout calculators and forms. Done when all ten sports have a tested source or missing-data state.
