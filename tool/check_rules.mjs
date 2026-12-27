@@ -42,3 +42,23 @@ await check(a,'DELETE',200);
 await check(a,'PATCH',200,dish);
 await check(a,'DELETE',200);
 console.log('PASS: immutable dishes, strict schema, owner-only access, delete and restore');
+
+const number = doubleValue => ({doubleValue});
+const str = stringValue => ({stringValue});
+const none = {nullValue:null};
+const root = url.split('/days/')[0];
+for (const [collection,valid,invalid] of [
+  ['profiles',{birth:str('1990-04-02'),heightCm:number(168),sex:str('female'),goal:str('gain'),activity:str('light'),targetKg:none,targetFat:number(25)},{targetFat:number(100)}],
+  ['weights',{kg:number(64.5)},{kg:number(0)}],
+  ['measurements',{neckCm:number(33),waistCm:number(72),heightCm:number(168),hipsCm:none},{neckCm:number(-2)}],
+]) {
+  url=root+'/'+collection+'/2026-03-01';
+  await check(a,'PATCH',200,valid);
+  await check(a,'GET',200);
+  await check(a,'PATCH',403,{...valid,...invalid});
+  await check(a,'PATCH',403,{...valid,extra:str('x')});
+  await check(b,'GET',403);
+  await check(b,'PATCH',403,valid);
+  await check(null,'GET',403);
+}
+console.log('PASS: independent body histories and profile ownership');

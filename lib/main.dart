@@ -7,6 +7,8 @@ import 'data/firestore_dishes.dart';
 import 'data/events.dart';
 import 'data/firebase_gate.dart';
 import 'onyx.dart';
+import 'body_section.dart';
+import 'data/body_store.dart';
 import 'diary.dart';
 import 'data/day_key.dart';
 
@@ -15,10 +17,10 @@ void main() => runApp(
     child: Builder(
       builder: (_) {
         final uid = FirebaseAuth.instance.currentUser!.uid;
+        final owner = FirebaseFirestore.instance.collection('users').doc(uid);
         return NutriMate(
-          dishes: FirestoreDishes(
-            FirebaseFirestore.instance.collection('users').doc(uid),
-          ),
+          body: BodyStore.firestore(owner),
+          dishes: FirestoreDishes(owner),
         );
       },
     ),
@@ -42,9 +44,11 @@ class NutriMate extends StatefulWidget {
     super.key,
     this.clock = const DiaryClock(),
     this.dishes,
+    this.body,
     this.targets,
   });
   final DiaryClock clock;
+  final BodyStore? body;
   final EventRepository<Dish>? dishes;
   final Targets? Function(DayKey)? targets;
   @override
@@ -53,6 +57,8 @@ class NutriMate extends StatefulWidget {
 
 class _NutriMateState extends State<NutriMate> {
   late final repository = widget.dishes ?? MemoryRepository<Dish>();
+  late final body = widget.body ?? BodyStore.memory();
+  late Future<void> loaded = body.load();
   DayKey? chosen;
   TabPage selected = TabPage.diary;
   @override
@@ -74,6 +80,16 @@ class _NutriMateState extends State<NutriMate> {
                 select: (d) =>
                     setState(() => chosen = d == widget.clock.today ? null : d),
                 repository: repository,
+                body: body,
+                loaded: loaded,
+                refresh: () {
+                  if (mounted) setState(() {});
+                },
+                retry: () {
+                  setState(() {
+                    loaded = body.load();
+                  });
+                },
                 targets: widget.targets?.call(chosen ?? widget.clock.today),
               ),
           ],
@@ -100,6 +116,10 @@ class TabContent extends StatelessWidget {
     required this.today,
     required this.select,
     required this.repository,
+    required this.body,
+    required this.loaded,
+    required this.refresh,
+    required this.retry,
     this.targets,
   });
   final DayKey day, today;
@@ -107,6 +127,9 @@ class TabContent extends StatelessWidget {
   final EventRepository<Dish> repository;
   final Targets? targets;
   final TabPage page;
+  final BodyStore body;
+  final Future<void> loaded;
+  final VoidCallback refresh, retry;
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -120,6 +143,27 @@ class TabContent extends StatelessWidget {
         const SizedBox(height: 24),
         if (page == TabPage.diary)
           Diary(day: day, repository: repository, targets: targets)
+        else if (page == TabPage.progress || page == TabPage.settings)
+          FutureBuilder<void>(
+            future: loaded,
+            builder: (context, state) {
+              if (state.hasError) {
+                return TextButton(
+                  onPressed: retry,
+                  child: const Text('Could not load profile · Retry'),
+                );
+              }
+              if (state.connectionState != ConnectionState.done) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              return BodySection(
+                store: body,
+                today: today,
+                settings: page == TabPage.settings,
+                changed: refresh,
+              );
+            },
+          )
         else
           Card(
             child: Padding(

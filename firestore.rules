@@ -9,6 +9,38 @@ service cloud.firestore {
       allow create: if owner(uid)
         && request.resource.data.keys().hasOnly(['createdAt'])
         && request.resource.data.createdAt == request.time;
+      function dateKey(key) {
+        return key.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}');
+      }
+      function positive(n) {
+        return n is number && n > 0 && n < 1000000000;
+      }
+      match /profiles/{day} {
+        function valid(p) {
+          return p.keys().hasOnly(['birth','heightCm','sex','goal','activity','targetKg','targetFat'])
+            && dateKey(p.birth) && p.birth < day && positive(p.heightCm)
+            && p.sex in ['female','male'] && p.goal in ['lose','maintain','gain']
+            && p.activity in ['low','light','moderate','high']
+            && (p.targetKg == null || positive(p.targetKg))
+            && (p.targetFat == null || (positive(p.targetFat) && p.targetFat < 100));
+        }
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && dateKey(day) && valid(request.resource.data);
+      }
+      match /weights/{day} {
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && dateKey(day)
+          && request.resource.data.keys().hasOnly(['kg']) && positive(request.resource.data.kg);
+      }
+      match /measurements/{day} {
+        function valid(m) {
+          return m.keys().hasOnly(['neckCm','waistCm','heightCm','hipsCm'])
+            && positive(m.neckCm) && positive(m.waistCm) && positive(m.heightCm)
+            && (m.hipsCm == null || positive(m.hipsCm));
+        }
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && dateKey(day) && valid(request.resource.data);
+      }
       match /days/{day}/dishes/{dish} {
         function amount(n) {
           return n is number && n >= 0 && n < 1000000000;
