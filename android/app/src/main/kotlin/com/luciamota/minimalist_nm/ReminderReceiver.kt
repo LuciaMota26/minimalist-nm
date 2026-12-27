@@ -18,7 +18,7 @@ class ReminderReceiver : BroadcastReceiver() {
         val alarms = DailyAlarms(context)
         if (intent.action == FIRE) {
             val slot = intent.getStringExtra("slot") ?: return
-            if (slot in slots) alarms.deliver(slot, intent.getStringExtra("day"))
+            if (alarms.recognizes(slot)) alarms.deliver(slot, intent.getStringExtra("day"))
         } else alarms.refresh(force = true)
     }
 }
@@ -29,16 +29,25 @@ private class DailyAlarms(private val context: Context) {
     private val notifications = context.getSystemService(NotificationManager::class.java)
     init {
         notifications.createNotificationChannel(NotificationChannel(
-            CHANNEL, "Weight and meals", NotificationManager.IMPORTANCE_DEFAULT
+            CHANNEL, "Daily reminders", NotificationManager.IMPORTANCE_DEFAULT
         ))
     }
     private fun allowed() = notifications.areNotificationsEnabled() &&
         notifications.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
 
-    private fun enabled(slot: String) = prefs.getBoolean("enabled.$slot", true)
-    private fun minute(slot: String) = prefs.getInt("time.$slot", slots.getValue(slot))
-    private fun complete(slot: String, date: LocalDate) = prefs.getBoolean("done.$date.$slot", false)
-    private fun id(slot: String) = 1500 + slots.keys.indexOf(slot)
+    private val waterStart get() = prefs.getInt("waterStart", 360)
+    private val waterEnd get() = prefs.getInt("waterEnd", 1320)
+    private val waterEnabled get() = prefs.getBoolean("waterEnabled", true)
+    private fun waterSlots() = (waterStart..waterEnd step 120).map { "water.$it" }
+    fun recognizes(slot: String) = slot in slots || slot in waterSlots()
+
+    // A water slot is identified by its local minute, never by intake or goal.
+    private fun enabled(slot: String) = if (slot in slots) prefs.getBoolean("enabled.$slot", true) else waterEnabled
+    private fun minute(slot: String) = if (slot in slots) prefs.getInt("time.$slot", slots.getValue(slot))
+        else slot.substringAfter('.').toInt()
+    private fun complete(slot: String, date: LocalDate) =
+        slot in slots && prefs.getBoolean("done.$date.$slot", false)
+    private fun id(slot: String) = if (slot in slots) 1500 + slots.keys.indexOf(slot) else 2000 + minute(slot)
     private fun alarm(slot: String, day: String) = PendingIntent.getBroadcast(
         context, id(slot), Intent(context, ReminderReceiver::class.java)
             .setAction(FIRE).putExtra("slot", slot).putExtra("day", day),
@@ -47,6 +56,7 @@ private class DailyAlarms(private val context: Context) {
 
     fun state(): Map<String, Any> = mapOf(
         "allowed" to allowed(), "started" to prefs.getBoolean("started", false),
+        "waterStart" to waterStart, "waterEnd" to waterEnd, "waterEnabled" to waterEnabled,
         "times" to slots.keys.associateWith { minute(it) },
         "enabled" to slots.keys.associateWith { enabled(it) }
     )
@@ -60,6 +70,20 @@ private class DailyAlarms(private val context: Context) {
         require(slot in slots && time in 0..1439)
         prefs.edit().putInt("time.$slot", time).putBoolean("enabled.$slot", active).apply()
         schedule(slot, true)
+    }
+
+    fun configureWater(start: Int, end: Int, active: Boolean) {
+        require(start in 0..1439 && end in start..1439 && (end - start) % 120 == 0)
+        val old = waterSlots()
+        prefs.edit().putInt("waterStart", start).putInt("waterEnd", end)
+            .putBoolean("waterEnabled", active).apply()
+        val current = waterSlots()
+        for (slot in old - current.toSet()) {
+            manager.cancel(alarm(slot, ""))
+            prefs.edit().remove("due.$slot").apply()
+            notifications.cancel(LocalDate.now().toString(), id(slot))
+        }
+        for (slot in current) schedule(slot, false)
     }
 
     fun update(day: String, flags: Map<String, Boolean>) {
@@ -81,7 +105,7 @@ private class DailyAlarms(private val context: Context) {
             if (key.startsWith("done.") && key.substringAfter('.').substringBefore('.') < oldest) editor.remove(key)
         }
         editor.apply()
-        for (slot in slots.keys) schedule(slot, force)
+        for (slot in slots.keys + waterSlots()) schedule(slot, force)
     }
 
     private fun schedule(slot: String, force: Boolean) {
@@ -121,7 +145,11 @@ private class DailyAlarms(private val context: Context) {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val note = Notification.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_reminder)
-                .setContentTitle(if (slot == "weight") "Log your weight" else "Log your $slot")
+                .setContentTitle(when {
+                    slot !in slots -> "Time to drink water"
+                    slot == "weight" -> "Log your weight"
+                    else -> "Log your $slot"
+                })
                 .setContentText("NutriMate Minimalist")
                 .setContentIntent(open).setAutoCancel(true).build()
             try {
@@ -160,6 +188,8 @@ class ReminderChannel(private val activity: MainActivity) {
                         .putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName))
                     "set" -> alarms.configure(call.argument<String>("slot")!!,
                         call.argument<Int>("minute")!!, call.argument<Boolean>("enabled")!!)
+                    "water" -> alarms.configureWater(call.argument<Int>("start")!!,
+                        call.argument<Int>("end")!!, call.argument<Boolean>("enabled")!!)
                     "update" -> alarms.update(call.argument<String>("day")!!, call.argument<Map<String, Boolean>>("flags")!!)
                     else -> return@setMethodCallHandler result.notImplemented()
                 }

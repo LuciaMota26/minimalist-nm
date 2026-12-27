@@ -94,3 +94,11 @@ Settings → Daily reminders → Enable reminders opts in to local weight and me
 On a disposable Android emulator, run `flutter run -t tool/reminder_smoke.dart` and tap the test button. Grant permission and background the app. Avoid the last two minutes of the day. The test schedules the five slots two minutes ahead, disables dinner, logs weight, leaves one of two breakfast dishes, deletes the last brunch dish and records a snack. Only brunch and lunch should arrive. Inspect the next occurrences and notification times with `adb shell dumpsys alarm` and `adb shell dumpsys notification`. This test changes the emulator's local settings and uses an in-memory diary.
 
 Android 37 emulator result: both expected notifications appeared in the background around 20:09:02 for the 20:08 test slot, about 62 seconds late. Android muted the second simultaneous sound. Weight and breakfast were skipped, dinner stayed disabled and all four enabled occurrences moved to the following day. Delivery time varies with device power management.
+
+## T16 water reminders
+
+Settings → Daily reminders → Water opens the local schedule. Pick the first time and the last occurrence in two-hour increments on the same day. Reset restores 06:00 through 22:00 without changing the switch. The global notification opt-in also applies to water. Its switch defaults to on. The receiver uses a separate identity for each local minute and ignores weight, food and hydration completion. Changing the window cancels obsolete alarms. No daily consumption, target or Firebase connection is needed to deliver an alert.
+
+For a disposable Android emulator, run `flutter run -t tool/water_reminder_smoke.dart`. Tap Meet water goal, allow notifications and check all nine water alarms. Then tap Schedule test in two minutes and background the app. Inspect Android alarms and notifications for one delivery, rescheduling on the next day and unchanged meal and weight schedules. This changes local reminder preferences. The test uses an in-memory diary.
+
+Android 37 emulator result: the nine default slots remained scheduled after logging 250 ml against a 250 ml goal. Changing the window to 20:14–22:14 removed obsolete alarms. The 20:14 notification was posted at 20:14:58 in the background. The 22:14 alarm remained scheduled and the first slot advanced to tomorrow.

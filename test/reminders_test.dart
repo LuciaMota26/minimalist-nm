@@ -33,6 +33,9 @@ void main() {
     state = {
       'allowed': false,
       'started': false,
+      'waterStart': 360,
+      'waterEnd': 1320,
+      'waterEnabled': true,
       'times': {
         'weight': 380,
         'breakfast': 400,
@@ -50,6 +53,11 @@ void main() {
         );
       }
       if (call.method == 'start') state['started'] = true;
+      if (call.method == 'water') {
+        state['waterStart'] = args['start'];
+        state['waterEnd'] = args['end'];
+        state['waterEnabled'] = args['enabled'];
+      }
       if (call.method == 'set') {
         state['times'][args['slot']] = args['minute'];
         state['enabled'][args['slot']] = args['enabled'];
@@ -104,7 +112,7 @@ void main() {
     for (final time in ['06:20', '06:40', '07:20', '15:00', '21:00']) {
       expect(find.text(time), findsOneWidget);
     }
-    expect(find.byType(Switch), findsNWidgets(5));
+    expect(find.byType(Switch), findsNWidgets(6));
     await t.tap(find.text('Enable reminders'));
     await t.pumpAndSettle();
     expect(find.text('Open notification settings'), findsOneWidget);
@@ -115,5 +123,52 @@ void main() {
     await reminders.configure(LogSlot.breakfast, minute: 420);
     await t.pumpAndSettle();
     expect(find.text('07:00'), findsOneWidget);
+  });
+
+  test('Nine inclusive local water slots, capped before midnight', () {
+    const schedule = WaterSchedule();
+    expect(schedule.times, [360, 480, 600, 720, 840, 960, 1080, 1200, 1320]);
+    expect(schedule.startingAt(455).times.last, 1415);
+    expect(schedule.startingAt(1200).times, [1200, 1320]);
+    expect(schedule.startingAt(1439).times, [1439]);
+  });
+  test('Meal and weight exceptions never change the water schedule', () async {
+    await reminders.configureWater(const WaterSchedule(start: 390, end: 1230));
+    await reminders.weight(day, true);
+    await diary.put(dish('a', Meal.dinner));
+    await reminders.refresh();
+    expect(reminders.water.times, [390, 510, 630, 750, 870, 990, 1110, 1230]);
+    expect(reminders.water.enabled, isTrue);
+    expect(flags[day.toString()]!.containsKey('water'), isFalse);
+  });
+  testWidgets('Water has its own switch and reset retains disabled state', (
+    t,
+  ) async {
+    await reminders.configureWater(const WaterSchedule(start: 480, end: 1200));
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(child: ReminderSettings(reminders)),
+        ),
+      ),
+    );
+    Future<void> tap(Finder f) async {
+      await t.ensureVisible(f);
+      await t.pumpAndSettle();
+      await t.tap(f);
+      await t.pumpAndSettle();
+    }
+
+    await tap(find.byType(Switch).last);
+    expect(reminders.water.enabled, false);
+    expect(reminders.enabled.values.every((v) => v), true);
+    await tap(find.text('Water'));
+    expect(find.text('7 per day'), findsOneWidget);
+    await tap(find.text('Reset to 06:00 – 22:00'));
+    expect(find.text('9 per day'), findsOneWidget);
+    await tap(find.text('Save'));
+    expect(reminders.water.enabled, false);
+    expect(reminders.water.start, 360);
+    expect(reminders.water.end, 1320);
   });
 }

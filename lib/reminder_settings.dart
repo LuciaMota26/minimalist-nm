@@ -18,6 +18,88 @@ class ReminderSettings extends StatelessWidget {
     }
   }
 
+  Future<void> editWater(BuildContext context) async {
+    var draft = reminders.water;
+    final saved = await showDialog<WaterSchedule>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Water reminders'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Every two hours, even after reaching your water goal.',
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('First reminder'),
+                trailing: Text(label(draft.start)),
+                onTap: () async {
+                  final time = await showTimePicker(
+                    context: context,
+                    initialTime: TimeOfDay(
+                      hour: draft.start ~/ 60,
+                      minute: draft.start % 60,
+                    ),
+                    helpText: 'First reminder',
+                  );
+                  if (context.mounted && time != null) {
+                    update(
+                      () => draft = draft.startingAt(
+                        time.hour * 60 + time.minute,
+                      ),
+                    );
+                  }
+                },
+              ),
+              DropdownButtonFormField<int>(
+                key: ValueKey((draft.start, draft.end)),
+                initialValue: draft.end,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Last reminder'),
+                items: [
+                  for (var m = draft.start; m < 1440; m += 120)
+                    DropdownMenuItem(value: m, child: Text(label(m))),
+                ],
+                onChanged: (m) {
+                  if (m != null) {
+                    update(
+                      () => draft = WaterSchedule(
+                        start: draft.start,
+                        end: m,
+                        enabled: draft.enabled,
+                      ),
+                    );
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
+              Text('${draft.times.length} per day'),
+              TextButton(
+                onPressed: () =>
+                    update(() => draft = WaterSchedule(enabled: draft.enabled)),
+                child: const Text('Reset to 06:00 – 22:00'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, draft),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved != null) await reminders.configureWater(saved);
+  }
+
   String label(int m) =>
       '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
   @override
@@ -38,9 +120,7 @@ class ReminderSettings extends StatelessWidget {
           children: [
             const ListTile(
               title: Text('Daily reminders'),
-              subtitle: Text(
-                'Skip a reminder when its entry is already logged.',
-              ),
+              subtitle: Text('Weight and meal reminders skip logged entries.'),
             ),
             if (!reminders.started || !reminders.allowed)
               TextButton(
@@ -61,6 +141,24 @@ class ReminderSettings extends StatelessWidget {
                   onChanged: (v) => reminders.configure(slot, active: v),
                 ),
               ),
+            const Divider(),
+            ListTile(
+              title: const Text('Water'),
+              subtitle: Text(
+                '${label(reminders.water.start)} – ${label(reminders.water.end)} · Every 2 hours',
+              ),
+              onTap: () => editWater(context),
+              trailing: Switch(
+                value: reminders.water.enabled,
+                onChanged: (enabled) => reminders.configureWater(
+                  WaterSchedule(
+                    start: reminders.water.start,
+                    end: reminders.water.end,
+                    enabled: enabled,
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       );

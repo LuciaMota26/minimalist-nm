@@ -16,6 +16,24 @@ enum LogSlot {
   String get label => name[0].toUpperCase() + name.substring(1);
 }
 
+class WaterSchedule {
+  const WaterSchedule({this.start = 360, this.end = 1320, this.enabled = true})
+    : assert(
+        start >= 0 && start <= end && end < 1440 && (end - start) % 120 == 0,
+      );
+  final int start, end;
+  final bool enabled;
+  List<int> get times => [for (var m = start; m <= end; m += 120) m];
+  WaterSchedule startingAt(int minute) {
+    final last = minute + 120 * ((1439 - minute) ~/ 120);
+    return WaterSchedule(
+      start: minute,
+      end: (minute + end - start).clamp(minute, last),
+      enabled: enabled,
+    );
+  }
+}
+
 /// The Android receiver owns the schedule even when Flutter is stopped.
 class Reminders extends ChangeNotifier {
   Reminders({MethodChannel? channel})
@@ -23,6 +41,7 @@ class Reminders extends ChangeNotifier {
           channel ??
           (Platform.isAndroid ? const MethodChannel('onyx/reminders') : null);
   final MethodChannel? _channel;
+  WaterSchedule water = const WaterSchedule();
   bool started = false, allowed = false, failed = false;
   final times = <LogSlot, int>{};
   final enabled = <LogSlot, bool>{};
@@ -39,6 +58,11 @@ class Reminders extends ChangeNotifier {
         times[slot] = state['times'][slot.name] as int;
         enabled[slot] = state['enabled'][slot.name] as bool;
       }
+      water = WaterSchedule(
+        start: state['waterStart'] as int,
+        end: state['waterEnd'] as int,
+        enabled: state['waterEnabled'] as bool,
+      );
       started = state['started'] as bool;
       allowed = state['allowed'] as bool;
       failed = false;
@@ -51,6 +75,11 @@ class Reminders extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> configureWater(WaterSchedule schedule) => _call('water', {
+    'start': schedule.start,
+    'end': schedule.end,
+    'enabled': schedule.enabled,
+  });
   Future<void> refresh() => _call('refresh');
   Future<void> activate() => _call(started && !allowed ? 'settings' : 'start');
   Future<void> configure(LogSlot slot, {int? minute, bool? active}) =>
