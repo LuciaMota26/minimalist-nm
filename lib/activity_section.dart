@@ -10,14 +10,15 @@ import 'onyx.dart';
 class ActivitySection extends StatefulWidget {
   const ActivitySection({
     super.key,
-    required this.store,
+    required this.health,
     required this.day,
     required this.clock,
     required this.kg,
     required this.budgetFor,
     required this.onWorkouts,
   });
-  final WorkoutStore store;
+  final HealthSync health;
+  WorkoutStore get store => health.store;
   final DailyBudget Function(Iterable<Workout>) budgetFor;
   final void Function(DayKey, List<Workout>) onWorkouts;
   final DayKey day;
@@ -29,7 +30,7 @@ class ActivitySection extends StatefulWidget {
 
 class _ActivityState extends State<ActivitySection>
     with WidgetsBindingObserver {
-  late final health = HealthSync(widget.store);
+  HealthSync get health => widget.health;
   late Future<ActivityDay> sessions = sync();
   int generation = 0;
   Future<ActivityDay> sync() async {

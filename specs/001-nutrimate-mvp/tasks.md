@@ -27,6 +27,6 @@ Each item is intended as a short work session. Split integration work if device 
 ## Reminders and progress
 - [x] T15 · RF-14 · Schedule weight and meal alerts. Done when logged events suppress only the matching day and slot.
 - [x] T16 · RF-15 · Add water schedule. Done when nine default slots continue after reaching the goal.
-- [ ] T17 · RF-16 · Resolve closed-day results. Done when empty, partial and edited days match the plan.
+- [x] T17 · RF-16 · Resolve closed-day results. Done when empty, partial and edited days match the plan.
 - [ ] T18 · RF-16 · Render both time ranges. Done when every metric and the overall row match fixtures.
 - [ ] T19 · RF-1–16 · Run analysis, full tests and Android walkthrough. Done when each RF has recorded evidence and no unresolved blocking failure.

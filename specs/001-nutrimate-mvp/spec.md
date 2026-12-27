@@ -48,4 +48,4 @@ Write tests alongside implementation. At the end of each feature, run the releva
 
 ## Technical validation
 - [OPEN DESIGN DECISION] Review evidence for water targets, exercise compensation and macro allocation. Define how to handle missing or overlapping activity data and verify the rules against representative days.
-- Validate the proposed per-metric tolerances in [the plan](plan.md) before implementation.
+- RF-16 tolerances approved in T17. Use the inclusive thresholds in [the plan](plan.md).

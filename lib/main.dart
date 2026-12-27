@@ -14,6 +14,8 @@ import 'activity_section.dart';
 import 'data/body_store.dart';
 import 'diary.dart';
 import 'data/day_key.dart';
+import 'data/day_result.dart';
+import 'day_summary.dart';
 
 void main() => runApp(
   FirebaseGate(
@@ -63,6 +65,7 @@ class _NutriMateState extends State<NutriMate> with WidgetsBindingObserver {
     widget.dishes ?? MemoryRepository<Dish>(),
     body.reminders,
   );
+  late final closedDays = ClosedDays(body, repository.source, widget.clock);
   late DayKey current;
   @override
   void initState() {
@@ -115,6 +118,9 @@ class _NutriMateState extends State<NutriMate> with WidgetsBindingObserver {
               TabContent(
                 key: ValueKey(page),
                 page: page,
+                closedDays: page == TabPage.progress && selected == page
+                    ? closedDays
+                    : null,
                 clock: widget.clock,
                 day: chosen ?? widget.clock.today,
                 today: widget.clock.today,
@@ -161,6 +167,7 @@ class TabContent extends StatelessWidget {
   const TabContent({
     super.key,
     required this.page,
+    this.closedDays,
     required this.clock,
     required this.day,
     required this.today,
@@ -181,6 +188,7 @@ class TabContent extends StatelessWidget {
   final void Function(DayKey, List<Workout>) onWorkouts;
   final Targets? targets;
   final TabPage page;
+  final ClosedDays? closedDays;
   final DiaryClock clock;
   final BodyStore body;
   final Future<void> loaded;
@@ -244,7 +252,7 @@ class TabContent extends StatelessWidget {
                   key: ValueKey(day),
                   day: day,
                   clock: clock,
-                  store: body.workouts,
+                  health: body.health,
                   budgetFor: (entries) => body.budgetOn(day, entries),
                   onWorkouts: onWorkouts,
                   kg: body.history.weights[days.lastOrNull]?.kg,
@@ -260,11 +268,23 @@ class TabContent extends StatelessWidget {
                   changed: refresh,
                 );
               }
-              return BodySection(
+              final section = BodySection(
                 store: body,
                 today: today,
                 settings: page == TabPage.settings,
                 changed: refresh,
+              );
+              final source = closedDays;
+              if (source == null || today == DayKey(1, 1, 1)) return section;
+              return Column(
+                children: [
+                  DaySummary(
+                    day: day.compareTo(today) < 0 ? day : today.shift(-1),
+                    source: source,
+                  ),
+                  const SizedBox(height: 16),
+                  section,
+                ],
               );
             },
           )

@@ -60,13 +60,24 @@ class HealthSync {
     }
   }
 
-  Future<ActivityDay> sync(DayKey day, double? kg) async {
-    final manual = await store.read(day);
+  Future<Map<String, dynamic>> _saved(DayKey day) async {
     final ref = _doc(day);
-    final cache = ref == null
+    return ref == null
         ? _memory.putIfAbsent(day, () => {})
         : (await ref.get(const GetOptions(source: Source.server))).data() ??
               <String, dynamic>{};
+  }
+
+  /// Read history without prompting for permissions or modifying imported data.
+  Future<List<Session>> savedSessions(DayKey day, double? kg) async {
+    final (manual, cache) = await (store.read(day), _saved(day)).wait;
+    return merge(day, manual, cache, kg);
+  }
+
+  Future<ActivityDay> sync(DayKey day, double? kg) async {
+    final manual = await store.read(day);
+    final ref = _doc(day);
+    final cache = await _saved(day);
     var state = 'error';
     var missing = <String>[];
     try {
