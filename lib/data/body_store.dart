@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'day_key.dart';
 import 'events.dart';
+import 'reminders.dart';
 import 'water_store.dart';
 import 'workouts.dart';
 
@@ -128,12 +129,18 @@ class BodyStore {
     : _owner = owner;
   final DocumentReference<Map<String, dynamic>>? _owner;
   final history = BodyHistory();
+  final reminders = Reminders();
   late final workouts = WorkoutStore(_owner);
   late final water = WaterStore(_owner);
   final snapshots = <DayKey, BaseTargets>{};
   Future<void> load([DayKey? today]) async {
     final owner = _owner;
-    if (owner == null) return;
+    if (owner == null) {
+      if (today != null) {
+        await reminders.weight(today, history.weights.containsKey(today));
+      }
+      return;
+    }
     await water.load();
     final results = await Future.wait([
       for (final name in ['profiles', 'weights', 'measurements', 'targets'])
@@ -165,6 +172,9 @@ class BodyStore {
         heightCm: (m['heightCm'] as num).toDouble(),
         hipsCm: (m['hipsCm'] as num?)?.toDouble(),
       );
+    }
+    if (today != null) {
+      await reminders.weight(today, history.weights.containsKey(today));
     }
     if (today != null && !snapshots.containsKey(today)) {
       final prior = targetsOn(today);
@@ -244,7 +254,10 @@ class BodyStore {
       });
     }
     if (next != null) snapshots[effective] = next;
-    if (entry is Weight) history.weights[day] = entry;
+    if (entry is Weight) {
+      history.weights[day] = entry;
+      await reminders.weight(day, true);
+    }
     if (entry is Measurements) history.measurements[day] = entry;
     if (estimate != null) history.estimates[day] = estimate;
   }

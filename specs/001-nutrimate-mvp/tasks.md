@@ -25,7 +25,7 @@ Each item is intended as a short work session. Split integration work if device 
 - [x] T14 · RF-12 · Apply approved partial credit. Done when editing, deleting and overlapping workouts preserve correct budgets.
 
 ## Reminders and progress
-- [ ] T15 · RF-14 · Schedule weight and meal alerts. Done when logged events suppress only the matching day and slot.
+- [x] T15 · RF-14 · Schedule weight and meal alerts. Done when logged events suppress only the matching day and slot.
 - [ ] T16 · RF-15 · Add water schedule. Done when nine default slots continue after reaching the goal.
 - [ ] T17 · RF-16 · Resolve closed-day results. Done when empty, partial and edited days match the plan.
 - [ ] T18 · RF-16 · Render both time ranges. Done when every metric and the overall row match fixtures.

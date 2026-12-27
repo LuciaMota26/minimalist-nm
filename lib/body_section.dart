@@ -6,6 +6,7 @@ import 'data/events.dart';
 import 'onyx.dart';
 import 'target_settings.dart';
 import 'water_section.dart';
+import 'reminder_settings.dart';
 
 enum BodyForm { profile, weight, tape }
 
@@ -66,6 +67,7 @@ class BodySection extends StatelessWidget {
           ),
           WaterSetting(store: store.water, changed: changed),
           TargetSettings(store: store, today: today, changed: changed),
+          ReminderSettings(store.reminders),
         ],
       );
     }

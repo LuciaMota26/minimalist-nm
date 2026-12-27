@@ -29,6 +29,7 @@ class HealthInfoActivity : Activity() {
 }
 
 class MainActivity : FlutterFragmentActivity() {
+    private val reminderChannel = ReminderChannel(this)
     private val steps = HealthPermission.getReadPermission(StepsRecord::class)
     private val exercise = HealthPermission.getReadPermission(Exercise::class)
     private val energy = HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class)
@@ -44,6 +45,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        reminderChannel.bind(MethodChannel(engine.dartExecutor.binaryMessenger, "onyx/reminders"))
         MethodChannel(engine.dartExecutor.binaryMessenger, "onyx/health").setMethodCallHandler { call, result ->
             if (HealthConnectClient.getSdkStatus(this) != HealthConnectClient.SDK_AVAILABLE) {
                 result.success(mapOf("state" to "unavailable"))

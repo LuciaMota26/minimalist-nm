@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'data/firestore_dishes.dart';
 import 'data/events.dart';
+import 'data/reminders.dart';
 import 'data/firebase_gate.dart';
 import 'onyx.dart';
 import 'body_section.dart';
@@ -57,8 +58,44 @@ class NutriMate extends StatefulWidget {
   State<NutriMate> createState() => _NutriMateState();
 }
 
-class _NutriMateState extends State<NutriMate> {
-  late final repository = widget.dishes ?? MemoryRepository<Dish>();
+class _NutriMateState extends State<NutriMate> with WidgetsBindingObserver {
+  late final repository = ReminderDiary(
+    widget.dishes ?? MemoryRepository<Dish>(),
+    body.reminders,
+  );
+  late DayKey current;
+  @override
+  void initState() {
+    super.initState();
+    current = widget.clock.today;
+    WidgetsBinding.instance.addObserver(this);
+    body.reminders.refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    final today = widget.clock.today;
+    body.reminders.refresh();
+    if (today != current) {
+      setState(() {
+        current = today;
+        loaded = body.load(today);
+      });
+    } else {
+      if (body.history.weights.containsKey(today)) {
+        body.reminders.weight(today, true);
+      }
+    }
+    repository.read(today).ignore();
+  }
+
   late final body = widget.body ?? BodyStore.memory();
   late Future<void> loaded = body.load(widget.clock.today);
   DayKey? chosen;

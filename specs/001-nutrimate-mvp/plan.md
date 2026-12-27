@@ -13,7 +13,7 @@ Build one Android Flutter app. Start with an IndexedStack shell, shared selected
 | AI | Firebase AI Logic with a stable multimodal Gemini Flash model available in the chosen project, configurable model ID and App Check | Reuses the existing integration without embedding a provider secret. Requires a separate project configuration and quota check | RF-3–5 |
 | Body and targets | Separate time series, versioned pure functions and daily snapshots | Preserves prior days when a profile changes | RF-7–9 |
 | Activity | health plugin plus a narrow Android bridge if aggregation or interval data is unavailable | Prefer platform aggregates over raw step sums | RF-10–12 |
-| Water and reminders | Timestamped water events, flutter_local_notifications and local time zone scheduling | No push server. Android may delay inexact alarms | RF-13–15 |
+| Water and reminders | Timestamped water events, Android AlarmManager, a local receiver and local time zone scheduling | No push server. Android may delay inexact alarms | RF-13–15 |
 | Progress | Derive binary results from events and target snapshots, draw dots and lines with CustomPainter | No analytics backend or chart dependency | RF-16 |
 
 ## Data contracts
@@ -86,3 +86,11 @@ Use a disposable emulator with Health Connect and synthetic data. Run `flutter r
 - Use the normal entry point for Firebase. Health Connect data is cached per selected local date, including ignored record IDs. Foreground refresh and manual refresh read that day. No background permission is requested.
 
 On an isolated Android 37 emulator, the fixture supplied 1,234 steps and one 30-minute stationary cycling session with 222 active kcal. Both refreshes preserved these totals. Revoking Distance left the other metrics visible. Firestore access was tested separately with the rules emulator.
+
+## T15 Android reminders
+
+Settings → Daily reminders → Enable reminders opts in to local weight and meal alerts. Each time and switch is independent. The Android receiver schedules one inexact alarm per enabled slot, with a date-tagged notification. It schedules the next local occurrence after delivery, on boot, after an app update and when the system clock or zone changes. This keeps date exceptions available without a running Flutter engine. Device preferences and completion flags stay local. No exact alarm permission, push service or Firebase rules change is needed.
+
+On a disposable Android emulator, run `flutter run -t tool/reminder_smoke.dart` and tap the test button. Grant permission and background the app. Avoid the last two minutes of the day. The test schedules the five slots two minutes ahead, disables dinner, logs weight, leaves one of two breakfast dishes, deletes the last brunch dish and records a snack. Only brunch and lunch should arrive. Inspect the next occurrences and notification times with `adb shell dumpsys alarm` and `adb shell dumpsys notification`. This test changes the emulator's local settings and uses an in-memory diary.
+
+Android 37 emulator result: both expected notifications appeared in the background around 20:09:02 for the 20:08 test slot, about 62 seconds late. Android muted the second simultaneous sound. Weight and breakfast were skipped, dinner stayed disabled and all four enabled occurrences moved to the following day. Delivery time varies with device power management.
