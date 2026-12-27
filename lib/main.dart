@@ -58,7 +58,7 @@ class NutriMate extends StatefulWidget {
 class _NutriMateState extends State<NutriMate> {
   late final repository = widget.dishes ?? MemoryRepository<Dish>();
   late final body = widget.body ?? BodyStore.memory();
-  late Future<void> loaded = body.load();
+  late Future<void> loaded = body.load(widget.clock.today);
   DayKey? chosen;
   TabPage selected = TabPage.diary;
   @override
@@ -87,7 +87,7 @@ class _NutriMateState extends State<NutriMate> {
                 },
                 retry: () {
                   setState(() {
-                    loaded = body.load();
+                    loaded = body.load(widget.clock.today);
                   });
                 },
                 targets: widget.targets?.call(chosen ?? widget.clock.today),
@@ -142,7 +142,27 @@ class TabContent extends StatelessWidget {
           Text(page.label, style: theme.textTheme.headlineLarge),
         const SizedBox(height: 24),
         if (page == TabPage.diary)
-          Diary(day: day, repository: repository, targets: targets)
+          FutureBuilder<void>(
+            future: loaded,
+            builder: (context, state) {
+              final v = body.targetsOn(day).values;
+              final kcal = v[Metric.kcal];
+              return Diary(
+                day: day,
+                repository: repository,
+                targets:
+                    targets ??
+                    (v.isEmpty
+                        ? null
+                        : (
+                            kcal: kcal,
+                            protein: v[Metric.protein],
+                            carbs: v[Metric.carbs],
+                            fat: v[Metric.fat],
+                          )),
+              );
+            },
+          )
         else if (page == TabPage.progress || page == TabPage.settings)
           FutureBuilder<void>(
             future: loaded,

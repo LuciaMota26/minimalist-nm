@@ -49,6 +49,7 @@ const none = {nullValue:null};
 const root = url.split('/days/')[0];
 for (const [collection,valid,invalid] of [
   ['profiles',{birth:str('1990-04-02'),heightCm:number(168),sex:str('female'),goal:str('gain'),activity:str('light'),targetKg:none,targetFat:number(25)},{targetFat:number(100)}],
+  ['targets',{version:number(1),revision:none,kg:none,share:number(70),manual:{mapValue:{fields:{}}},values:{mapValue:{fields:{water:number(1400)}}}},{share:number(101)}],
   ['weights',{kg:number(64.5)},{kg:number(0)}],
   ['measurements',{neckCm:number(33),waistCm:number(72),heightCm:number(168),hipsCm:none},{neckCm:number(-2)}],
 ]) {

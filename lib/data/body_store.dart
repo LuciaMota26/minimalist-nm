@@ -5,6 +5,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'day_key.dart';
 import 'events.dart';
 
+part 'base_targets.dart';
+
 enum Goal {
   lose('Lose weight'),
   maintain('Maintain weight'),
@@ -123,13 +125,17 @@ class BodyStore {
     : _owner = owner;
   final DocumentReference<Map<String, dynamic>>? _owner;
   final history = BodyHistory();
-  Future<void> load() async {
+  final snapshots = <DayKey, BaseTargets>{};
+  Future<void> load([DayKey? today]) async {
     final owner = _owner;
     if (owner == null) return;
     final results = await Future.wait([
-      for (final name in ['profiles', 'weights', 'measurements'])
+      for (final name in ['profiles', 'weights', 'measurements', 'targets'])
         owner.collection(name).get(const GetOptions(source: Source.server)),
     ]);
+    for (final doc in results[3].docs) {
+      snapshots[DayKey.parse(doc.id)] = BaseTargets.decode(doc.data());
+    }
     for (final doc in results[0].docs) {
       history.profiles[DayKey.parse(doc.id)] = Profile.decode(doc.data());
     }
@@ -154,17 +160,36 @@ class BodyStore {
         hipsCm: (m['hipsCm'] as num?)?.toDouble(),
       );
     }
+    if (today != null && !snapshots.containsKey(today)) {
+      final prior = targetsOn(today);
+      await saveTargets(today, prior.manual, prior.share);
+    }
   }
 
   Future<void> saveProfile(DayKey today, Profile p) async {
     if (p.birth.compareTo(today) >= 0) {
       throw ArgumentError('Birth date must precede today');
     }
-    await _owner?.collection('profiles').doc(today.toString()).set(p.encode());
+    final next = preview(today, profile: p);
+    final owner = _owner;
+    if (owner != null) {
+      final batch = owner.firestore.batch();
+      batch.set(owner.collection('profiles').doc(today.toString()), p.encode());
+      batch.set(
+        owner.collection('targets').doc(today.toString()),
+        next.encode(),
+      );
+      await batch.commit();
+    }
+    snapshots[today] = next;
     history.profiles[today] = p;
   }
 
-  Future<void> saveEntry(Event entry, {bool replace = false}) async {
+  Future<void> saveEntry(
+    Event entry, {
+    DayKey? today,
+    bool replace = false,
+  }) async {
     final day = entry.day;
     final (name, fields, exists) = switch (entry) {
       Weight w => (
@@ -194,6 +219,8 @@ class BodyStore {
         fields['percent'] = estimate.percent;
       }
     }
+    final effective = today ?? day;
+    final next = entry is Weight ? preview(effective, weight: entry) : null;
     final owner = _owner;
     if (owner != null) {
       final doc = owner.collection(name).doc(day.toString());
@@ -202,8 +229,15 @@ class BodyStore {
           throw const DuplicateEntry();
         }
         tx.set(doc, fields);
+        if (next != null) {
+          tx.set(
+            owner.collection('targets').doc(effective.toString()),
+            next.encode(),
+          );
+        }
       });
     }
+    if (next != null) snapshots[effective] = next;
     if (entry is Weight) history.weights[day] = entry;
     if (entry is Measurements) history.measurements[day] = entry;
     if (estimate != null) history.estimates[day] = estimate;

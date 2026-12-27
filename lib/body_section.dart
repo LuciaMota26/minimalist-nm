@@ -4,6 +4,7 @@ import 'data/body_store.dart';
 import 'data/day_key.dart';
 import 'data/events.dart';
 import 'onyx.dart';
+import 'target_settings.dart';
 
 enum BodyForm { profile, weight, tape }
 
@@ -46,19 +47,24 @@ class BodySection extends StatelessWidget {
     final history = store.history;
     final p = history.profileOn(today);
     if (settings) {
-      return Card(
-        child: ListTile(
-          contentPadding: const EdgeInsets.all(16),
-          leading: const Icon(Icons.tune, color: Onyx.lime),
-          title: const Text('Profile & goals'),
-          subtitle: Text(
-            p == null
-                ? 'Set up your profile'
-                : '${p.goal.label} · ${_label(p.activity)} activity',
+      return Column(
+        children: [
+          Card(
+            child: ListTile(
+              contentPadding: const EdgeInsets.all(16),
+              leading: const Icon(Icons.tune, color: Onyx.lime),
+              title: const Text('Profile & goals'),
+              subtitle: Text(
+                p == null
+                    ? 'Set up your profile'
+                    : '${p.goal.label} · ${_label(p.activity)} activity',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _open(context, BodyForm.profile),
+            ),
           ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => _open(context, BodyForm.profile),
-        ),
+          TargetSettings(store: store, today: today, changed: changed),
+        ],
       );
     }
     return Column(
@@ -379,10 +385,14 @@ class _EditorState extends State<_Editor> {
                 hipsCm: read('Hips (cm)'),
               );
         try {
-          await widget.store.saveEntry(entry);
+          await widget.store.saveEntry(entry, today: widget.today);
         } on DuplicateEntry {
           if (!mounted || !await confirm()) return;
-          await widget.store.saveEntry(entry, replace: true);
+          await widget.store.saveEntry(
+            entry,
+            today: widget.today,
+            replace: true,
+          );
         }
       }
       if (mounted) Navigator.pop(context);

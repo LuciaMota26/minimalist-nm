@@ -27,6 +27,23 @@ service cloud.firestore {
         allow read: if owner(uid);
         allow create, update: if owner(uid) && dateKey(day) && valid(request.resource.data);
       }
+      match /targets/{day} {
+        function amounts(m) {
+          return m is map && m.keys().hasOnly(['kcal','protein','carbs','fat','water'])
+            && positive(m.get('kcal',1)) && positive(m.get('protein',1))
+            && positive(m.get('carbs',1)) && positive(m.get('fat',1))
+            && positive(m.get('water',1));
+        }
+        function valid(t) {
+          return t.keys().hasOnly(['version','revision','kg','share','manual','values'])
+            && t.version == 1 && (t.revision == null || (dateKey(t.revision) && t.revision <= day))
+            && (t.kg == null || positive(t.kg))
+            && (t.share == null || (positive(t.share) && t.share <= 100))
+            && amounts(t.manual) && amounts(t.values);
+        }
+        allow read: if owner(uid);
+        allow create, update: if owner(uid) && dateKey(day) && valid(request.resource.data);
+      }
       match /weights/{day} {
         allow read: if owner(uid);
         allow create, update: if owner(uid) && dateKey(day)

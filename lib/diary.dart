@@ -8,7 +8,7 @@ import 'data/events.dart';
 import 'onyx.dart';
 import 'capture.dart';
 
-typedef Targets = ({double kcal, double protein, double carbs, double fat});
+typedef Targets = ({double? kcal, double? protein, double? carbs, double? fat});
 
 class DayHeader extends StatelessWidget {
   const DayHeader({
@@ -122,7 +122,8 @@ class _DiaryState extends State<Diary> {
       final dishes = state.requireData;
       final t = widget.targets;
       final kcal = _sum(dishes, (d) => d.kcal);
-      final remaining = t == null ? null : (t.kcal - kcal).round();
+      final goal = t?.kcal;
+      final remaining = goal == null ? null : (goal - kcal).round();
       return Column(
         children: [
           Row(
@@ -151,7 +152,7 @@ class _DiaryState extends State<Diary> {
                           ),
                           FittedBox(
                             child: Text(
-                              t == null ? 'kcal' : 'of ${t.kcal.round()} kcal',
+                              goal == null ? 'kcal' : 'of ${goal.round()} kcal',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ),
