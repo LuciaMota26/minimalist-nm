@@ -161,8 +161,9 @@ class _WaterSectionState extends State<WaterSection> {
     builder: (context, state) {
       if (state.hasError) {
         return TextButton(
-          onPressed: () =>
-              setState(() => entries = widget.store.read(widget.day)),
+          onPressed: () => setState(() {
+            entries = widget.store.read(widget.day);
+          }),
           child: const Text('Could not load water · Retry'),
         );
       }

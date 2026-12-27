@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'day_key.dart';
 import 'events.dart';
 import 'water_store.dart';
+import 'workouts.dart';
 
 part 'base_targets.dart';
 
@@ -126,6 +127,7 @@ class BodyStore {
     : _owner = owner;
   final DocumentReference<Map<String, dynamic>>? _owner;
   final history = BodyHistory();
+  late final workouts = WorkoutStore(_owner);
   late final water = WaterStore(_owner);
   final snapshots = <DayKey, BaseTargets>{};
   Future<void> load([DayKey? today]) async {

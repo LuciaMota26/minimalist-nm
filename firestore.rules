@@ -86,6 +86,24 @@ service cloud.firestore {
           && amount(request.resource.data.carbsG)
           && amount(request.resource.data.fatG);
       }
+      match /days/{day}/workouts/{id} {
+        function valid(w) {
+          let provider = w.sport in ['spinning','jumpRope'];
+          return w.keys().hasOnly(['sport','start','minutes','offset','effort','km','activeKcal','source','method','status'])
+            && w.sport in ['walking','running','cycling','spinning','strengthTraining','hiit','jumpRope','swimming','yoga','crossFit']
+            && w.start is timestamp && w.source == 'manual'
+            && w.minutes is int && w.minutes > 0 && w.minutes <= 1440
+            && w.offset is int && w.offset >= -840 && w.offset <= 840
+            && w.effort in ['light','moderate','vigorous']
+            && (w.km == null || (positive(w.km) && w.sport in ['walking','running','cycling','swimming']))
+            && ((provider && w.method == 'healthConnect' && w.activeKcal == null)
+              || (!provider && w.method == 'met-v1'))
+            && ((w.activeKcal == null && w.status == 'pending')
+              || (positive(w.activeKcal) && w.status == 'ready'));
+        }
+        allow read, delete: if owner(uid);
+        allow create, update: if owner(uid) && dateKey(day) && valid(request.resource.data);
+      }
       match /days/{day}/events/{event} {
         allow read, delete: if owner(uid);
         allow create: if owner(uid)

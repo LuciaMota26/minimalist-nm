@@ -9,6 +9,7 @@ import 'data/firebase_gate.dart';
 import 'onyx.dart';
 import 'body_section.dart';
 import 'water_section.dart';
+import 'activity_section.dart';
 import 'data/body_store.dart';
 import 'diary.dart';
 import 'data/day_key.dart';
@@ -167,7 +168,8 @@ class TabContent extends StatelessWidget {
               );
             },
           )
-        else if (page == TabPage.water ||
+        else if (page == TabPage.activity ||
+            page == TabPage.water ||
             page == TabPage.progress ||
             page == TabPage.settings)
           FutureBuilder<void>(
@@ -181,6 +183,20 @@ class TabContent extends StatelessWidget {
               }
               if (state.connectionState != ConnectionState.done) {
                 return const Center(child: CircularProgressIndicator());
+              }
+              if (page == TabPage.activity) {
+                final days =
+                    body.history.weights.keys
+                        .where((d) => d.compareTo(day) <= 0)
+                        .toList()
+                      ..sort();
+                return ActivitySection(
+                  key: ValueKey(day),
+                  day: day,
+                  clock: clock,
+                  store: body.workouts,
+                  kg: body.history.weights[days.lastOrNull]?.kg,
+                );
               }
               if (page == TabPage.water) {
                 return WaterSection(

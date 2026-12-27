@@ -20,7 +20,7 @@ Each item is intended as a short work session. Split integration work if device 
 - [x] T11 · RF-13 · Add water log and quick volume. Done when historical volumes and targets survive settings changes.
 
 ## Movement
-- [ ] T12 · RF-10–11 · Adapt workout calculators and forms. Done when all ten sports have a tested source or missing-data state.
+- [x] T12 · RF-10–11 · Adapt workout calculators and forms. Done when all ten sports have a tested source or missing-data state.
 - [ ] T13 · RF-10–11 · Integrate Health Connect. Done when permissions, steps and repeated imports work on device.
 - [ ] T14 · RF-12 · Apply approved partial credit. Done when editing, deleting and overlapping workouts preserve correct budgets.
 

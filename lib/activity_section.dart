@@ -1,0 +1,329 @@
+import 'package:flutter/material.dart';
+
+import 'data/day_key.dart';
+import 'data/events.dart';
+import 'data/workouts.dart';
+import 'onyx.dart';
+
+class ActivitySection extends StatefulWidget {
+  const ActivitySection({
+    super.key,
+    required this.store,
+    required this.day,
+    required this.clock,
+    required this.kg,
+  });
+  final WorkoutStore store;
+  final DayKey day;
+  final DiaryClock clock;
+  final double? kg;
+  @override
+  State<ActivitySection> createState() => _ActivityState();
+}
+
+class _ActivityState extends State<ActivitySection> {
+  late Future<List<Session>> sessions = widget.store.read(widget.day);
+  void reload() => setState(() {
+    sessions = widget.store.read(widget.day);
+  });
+  Future<void> edit([Session? old]) async {
+    final changed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: Onyx.surface,
+      builder: (_) => _Editor(section: widget, old: old),
+    );
+    if (mounted && changed == true) reload();
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<Session>>(
+    future: sessions,
+    builder: (context, state) {
+      if (state.hasError) {
+        return TextButton(
+          onPressed: reload,
+          child: const Text('Could not load workouts · Retry'),
+        );
+      }
+      if (!state.hasData) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      final list = state.requireData;
+      final energy = list
+          .map((s) => s.workout.activeKcal)
+          .whereType<double>()
+          .toList();
+      final theme = Theme.of(context).textTheme;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            energy.isEmpty
+                ? '— kcal'
+                : '${energy.reduce((a, b) => a + b).round()} kcal',
+            style: theme.displaySmall,
+          ),
+          Text(
+            energy.length == list.length
+                ? 'Active energy'
+                : 'Active energy · ${list.length - energy.length} pending',
+            style: theme.bodySmall,
+          ),
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: () => edit(),
+            icon: const Icon(Icons.add),
+            label: const Text('Add workout'),
+          ),
+          const SizedBox(height: 24),
+          Text('WORKOUTS', style: theme.labelSmall),
+          if (list.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: Text('No workouts logged'),
+            ),
+          for (final s in list)
+            Card(
+              child: ListTile(
+                title: Text(s.workout.sport.label),
+                subtitle: Text(
+                  '${s.time} · ${s.minutes} min\n${s.workout.activeKcal == null ? s.pending : "${s.workout.activeKcal!.round()} active kcal"}',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => edit(s),
+              ),
+            ),
+        ],
+      );
+    },
+  );
+}
+
+class _Editor extends StatefulWidget {
+  const _Editor({required this.section, this.old});
+  final ActivitySection section;
+  final Session? old;
+  @override
+  State<_Editor> createState() => _EditorState();
+}
+
+class _EditorState extends State<_Editor> {
+  late final section = widget.section;
+  late final old = widget.old;
+  late final id = old?.workout.id ?? section.store.newId(section.day);
+  late Sport sport = old?.workout.sport ?? Sport.walking;
+  late Effort effort = old?.effort ?? Effort.moderate;
+  late String duration = old?.minutes.toString() ?? '30';
+  late String distance = old?.km?.toString() ?? '';
+  late TimeOfDay start;
+  String? error;
+  bool saving = false;
+  @override
+  void initState() {
+    super.initState();
+    final now = section.clock.now();
+    final wall = now.toUtc().add(
+      section.clock.offset ?? now.toLocal().timeZoneOffset,
+    );
+    final minute = (wall.hour * 60 + wall.minute - 30).clamp(0, 1439);
+    start = old == null
+        ? TimeOfDay(hour: minute ~/ 60, minute: minute % 60)
+        : TimeOfDay(hour: old!.wall.hour, minute: old!.wall.minute);
+  }
+
+  Future<void> submit({bool remove = false}) async {
+    if (saving) return;
+    if (remove) {
+      final yes = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Delete workout?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
+      );
+      if (yes != true || !mounted) return;
+    }
+    setState(() {
+      saving = true;
+      error = null;
+    });
+    try {
+      if (remove) {
+        await section.store.remove(old!.workout);
+      } else {
+        final minutes = int.tryParse(duration);
+        if (minutes == null || minutes <= 0 || minutes > 1440) {
+          throw const FormatException('Enter 1–1440 minutes.');
+        }
+        if (start.hour * 60 + start.minute + minutes > 1440) {
+          throw const FormatException('Split overnight workouts at midnight.');
+        }
+        final km = sport.distanceBased && distance.isNotEmpty
+            ? double.tryParse(distance.replaceAll(',', '.'))
+            : null;
+        if (sport.distanceBased &&
+            distance.isNotEmpty &&
+            (km == null || !km.isFinite || km <= 0 || km >= 1e9)) {
+          throw const FormatException(
+            'Enter a positive distance or leave it blank.',
+          );
+        }
+        final wall = DateTime.parse('${section.day}T00:00:00Z')
+            .add(Duration(hours: start.hour, minutes: start.minute));
+        final offset =
+            old?.workout.offset ??
+            section.clock.offset ??
+            DateTime(
+              wall.year,
+              wall.month,
+              wall.day,
+              wall.hour,
+              wall.minute,
+            ).timeZoneOffset;
+        final utc = wall.subtract(offset);
+        final kcal = sport.energy(
+          minutes: minutes,
+          kg: section.kg,
+          effort: effort,
+          km: km,
+        );
+        final workout = Workout(
+          id,
+          sport: sport,
+          source: WorkoutSource.manual,
+          start: utc,
+          end: utc.add(Duration(minutes: minutes)),
+          offset: offset,
+          activeKcal: kcal,
+        );
+        await section.store.save(Session(workout, effort, km));
+      }
+      if (mounted) Navigator.pop(context, true);
+    } on FormatException catch (e) {
+      error = e.message;
+    } catch (_) {
+      error = 'Could not save changes. Try again.';
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !saving,
+    child: SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        24 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              old == null ? 'New workout' : 'Edit workout',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            Text(section.day.toString()),
+            DropdownButtonFormField<Sport>(
+              initialValue: sport,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Sport'),
+              items: [
+                for (final s in Sport.values)
+                  DropdownMenuItem(value: s, child: Text(s.label)),
+              ],
+              onChanged: (v) => setState(() {
+                sport = v!;
+                distance = '';
+                error = null;
+              }),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Start time'),
+              trailing: Text(start.format(context)),
+              onTap: () async {
+                final t = await showTimePicker(
+                  context: context,
+                  initialTime: start,
+                );
+                if (mounted && t != null) setState(() => start = t);
+              },
+            ),
+            TextFormField(
+              initialValue: duration,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Duration (min)'),
+              onChanged: (v) => duration = v.trim(),
+            ),
+            if (sport.local)
+              DropdownButtonFormField<Effort>(
+                initialValue: effort,
+                decoration: const InputDecoration(labelText: 'Intensity'),
+                items: [
+                  for (final e in Effort.values)
+                    DropdownMenuItem(
+                      value: e,
+                      child: Text(
+                        e.name[0].toUpperCase() + e.name.substring(1),
+                      ),
+                    ),
+                ],
+                onChanged: (v) => effort = v!,
+              ),
+            if (sport.distanceBased)
+              TextFormField(
+                key: ValueKey(sport),
+                initialValue: distance,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Distance (km, optional)',
+                ),
+                onChanged: (v) => distance = v.trim(),
+              ),
+            const SizedBox(height: 16),
+            if (!sport.local)
+              const Text('Active energy pending Health Connect.')
+            else if (section.kg == null)
+              const Text(
+                'Log weight in Progress, then save this workout again to calculate active energy.',
+              ),
+            if (error != null)
+              Text(
+                error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            FilledButton(
+              onPressed: saving ? null : () => submit(),
+              child: Text(saving ? 'Saving…' : 'Save'),
+            ),
+            if (old != null)
+              TextButton(
+                onPressed: saving ? null : () => submit(remove: true),
+                child: const Text('Delete workout'),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
