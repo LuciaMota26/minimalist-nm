@@ -62,6 +62,7 @@ class _NutriMateState extends State<NutriMate> {
   late final body = widget.body ?? BodyStore.memory();
   late Future<void> loaded = body.load(widget.clock.today);
   DayKey? chosen;
+  final workouts = <DayKey, List<Workout>>{};
   TabPage selected = TabPage.diary;
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -83,6 +84,14 @@ class _NutriMateState extends State<NutriMate> {
                 select: (d) =>
                     setState(() => chosen = d == widget.clock.today ? null : d),
                 repository: repository,
+                workouts: workouts[chosen ?? widget.clock.today] ?? const [],
+                onWorkouts: (day, list) {
+                  if (mounted) {
+                    setState(() {
+                      workouts[day] = list;
+                    });
+                  }
+                },
                 body: body,
                 loaded: loaded,
                 refresh: () {
@@ -120,6 +129,8 @@ class TabContent extends StatelessWidget {
     required this.today,
     required this.select,
     required this.repository,
+    required this.workouts,
+    required this.onWorkouts,
     required this.body,
     required this.loaded,
     required this.refresh,
@@ -129,6 +140,8 @@ class TabContent extends StatelessWidget {
   final DayKey day, today;
   final ValueChanged<DayKey> select;
   final EventRepository<Dish> repository;
+  final List<Workout> workouts;
+  final void Function(DayKey, List<Workout>) onWorkouts;
   final Targets? targets;
   final TabPage page;
   final DiaryClock clock;
@@ -150,7 +163,7 @@ class TabContent extends StatelessWidget {
           FutureBuilder<void>(
             future: loaded,
             builder: (context, state) {
-              final v = body.targetsOn(day).values;
+              final v = body.budgetOn(day, workouts).values;
               final kcal = v[Metric.kcal];
               return Diary(
                 day: day,
@@ -195,6 +208,8 @@ class TabContent extends StatelessWidget {
                   day: day,
                   clock: clock,
                   store: body.workouts,
+                  budgetFor: (entries) => body.budgetOn(day, entries),
+                  onWorkouts: onWorkouts,
                   kg: body.history.weights[days.lastOrNull]?.kg,
                 );
               }

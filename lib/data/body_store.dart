@@ -8,6 +8,7 @@ import 'water_store.dart';
 import 'workouts.dart';
 
 part 'base_targets.dart';
+part 'daily_budget.dart';
 
 enum Goal {
   lose('Lose weight'),

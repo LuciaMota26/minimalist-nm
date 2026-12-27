@@ -14,9 +14,17 @@ class TargetSettings extends StatelessWidget {
   final DayKey today;
   final VoidCallback changed;
 
-  Future<void> edit(BuildContext context, Metric? metric) async {
+  Future<void> edit(
+    BuildContext context,
+    Metric? metric, {
+    bool exercise = false,
+  }) async {
     final base = store.targetsOn(today);
-    final current = metric == null ? base.share : base.manual[metric];
+    final current = exercise
+        ? base.exercisePercent
+        : metric == null
+        ? base.share
+        : base.manual[metric];
     final field = GlobalKey<FormState>();
     var input = current?.toString() ?? '';
     var saving = false, failed = false;
@@ -39,11 +47,15 @@ class TargetSettings extends StatelessWidget {
               }
             }
             try {
-              await store.saveTargets(
-                today,
-                manual,
-                metric == null ? value : base.share,
-              );
+              if (exercise) {
+                await store.saveExercisePercent(today, value);
+              } else {
+                await store.saveTargets(
+                  today,
+                  manual,
+                  metric == null ? value : base.share,
+                );
+              }
               if (dialog.mounted) Navigator.pop(dialog, true);
             } catch (_) {
               if (context.mounted) {
@@ -59,13 +71,21 @@ class TargetSettings extends StatelessWidget {
             canPop: !saving,
             child: AlertDialog(
               scrollable: true,
-              title: Text(metric?.label ?? 'Plain water share'),
+              title: Text(
+                exercise
+                    ? 'Exercise adjustment'
+                    : metric?.label ?? 'Plain water share',
+              ),
               content: Form(
                 key: field,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (metric == null)
+                    if (exercise)
+                      const Text(
+                        'Set the share of extra active calories added to your daily budget. Automatic estimates use 25% for weight loss, 40% for maintenance and 50% for muscle gain. Enter 0 to disable the adjustment.',
+                      )
+                    else if (metric == null)
                       const Text(
                         'The adult reference includes food and other drinks. Enter the percentage you want to cover with plain water. A manual water goal takes priority.',
                       ),
@@ -81,6 +101,11 @@ class TargetSettings extends StatelessWidget {
                       onChanged: (v) => input = v.trim(),
                       validator: (v) {
                         final n = double.tryParse(input.replaceAll(',', '.'));
+                        if (exercise) {
+                          return n != null && n.isFinite && n >= 0 && n <= 100
+                              ? null
+                              : 'Enter 0 to 100%';
+                        }
                         if (n == null || !n.isFinite || n <= 0 || n >= 1e9) {
                           return 'Enter a positive amount';
                         }
@@ -93,7 +118,9 @@ class TargetSettings extends StatelessWidget {
                       TextButton(
                         onPressed: saving ? null : () => save(true),
                         child: Text(
-                          metric == null ? 'Clear share' : 'Reset to automatic',
+                          !exercise && metric == null
+                              ? 'Clear share'
+                              : 'Reset to automatic',
                         ),
                       ),
                   ],
@@ -120,6 +147,7 @@ class TargetSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final base = store.targetsOn(today);
+    final rate = store.budgetOn(today, const []).percent;
     return Card(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
@@ -158,6 +186,18 @@ class TargetSettings extends StatelessWidget {
                   'Automatic calories need an adult profile and a weight entry in Progress.',
                 ),
               ),
+            ListTile(
+              title: const Text('Exercise adjustment'),
+              subtitle: Text(
+                base.exercisePercent == null ? 'Automatic' : 'Manual',
+              ),
+              trailing: Text(
+                rate == null
+                    ? '—'
+                    : '${rate.toString().replaceFirst(RegExp(r"\.0$"), "")}%',
+              ),
+              onTap: () => edit(context, null, exercise: true),
+            ),
             ListTile(
               title: const Text('Plain water share'),
               subtitle: const Text('For automatic water targets'),

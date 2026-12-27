@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'data/day_key.dart';
+import 'data/body_store.dart';
 import 'data/events.dart';
 import 'data/workouts.dart';
 import 'data/health_sync.dart';
@@ -13,8 +14,12 @@ class ActivitySection extends StatefulWidget {
     required this.day,
     required this.clock,
     required this.kg,
+    required this.budgetFor,
+    required this.onWorkouts,
   });
   final WorkoutStore store;
+  final DailyBudget Function(Iterable<Workout>) budgetFor;
+  final void Function(DayKey, List<Workout>) onWorkouts;
   final DayKey day;
   final DiaryClock clock;
   final double? kg;
@@ -25,7 +30,20 @@ class ActivitySection extends StatefulWidget {
 class _ActivityState extends State<ActivitySection>
     with WidgetsBindingObserver {
   late final health = HealthSync(widget.store);
-  late Future<ActivityDay> sessions = health.sync(widget.day, widget.kg);
+  late Future<ActivityDay> sessions = sync();
+  int generation = 0;
+  Future<ActivityDay> sync() async {
+    final revision = ++generation;
+    final data = await health.sync(widget.day, widget.kg);
+    if (mounted && revision == generation) {
+      widget.onWorkouts(
+        widget.day,
+        data.sessions.map((s) => s.workout).toList(),
+      );
+    }
+    return data;
+  }
+
   bool asking = false;
   @override
   void initState() {
@@ -47,11 +65,11 @@ class _ActivityState extends State<ActivitySection>
   @override
   void didUpdateWidget(ActivitySection old) {
     super.didUpdateWidget(old);
-    if (old.kg != widget.kg) sessions = health.sync(widget.day, widget.kg);
+    if (old.kg != widget.kg) sessions = sync();
   }
 
   void reload() => setState(() {
-    sessions = health.sync(widget.day, widget.kg);
+    sessions = sync();
   });
   Future<void> connect() async {
     final yes = await showDialog<bool>(
@@ -222,6 +240,7 @@ class _ActivityState extends State<ActivitySection>
       }
       final data = state.requireData;
       final list = data.sessions;
+      final budget = widget.budgetFor(list.map((s) => s.workout));
       final energy = list
           .map((s) => s.workout.activeKcal)
           .whereType<double>()
@@ -232,9 +251,7 @@ class _ActivityState extends State<ActivitySection>
         children: [
           steps(data),
           Text(
-            energy.isEmpty
-                ? '— kcal'
-                : '${energy.reduce((a, b) => a + b).round()} kcal',
+            energy.isEmpty ? '— kcal' : '${budget.active.round()} kcal',
             style: theme.displaySmall,
           ),
           Text(
@@ -243,6 +260,22 @@ class _ActivityState extends State<ActivitySection>
                 : 'Active energy · ${list.length - energy.length} pending',
             style: theme.bodySmall,
           ),
+          if (energy.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            if (budget.missingBaseline)
+              const Text(
+                'Adjustment pending · Check profile, weight and calorie target.',
+              )
+            else
+              Text(
+                '+${budget.credit.round()} kcal for food · ${budget.percent!.toString().replaceFirst(RegExp(r"\.0$"), "")}% of ${budget.eligible.round()} extra kcal',
+                style: const TextStyle(color: Onyx.lime),
+              ),
+            if (budget.overlap)
+              const Text(
+                'Overlapping workouts counted once. Review session times.',
+              ),
+          ],
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: () => edit(),

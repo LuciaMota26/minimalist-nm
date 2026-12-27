@@ -15,7 +15,35 @@ class BaseTargets {
   final DayKey? revision;
   final double? kg, share;
   final Map<Metric, double> manual, values;
-  BaseTargets._(this.revision, this.kg, this.share, this.manual, this.values);
+  BaseTargets._(
+    this.revision,
+    this.kg,
+    this.share,
+    this.manual,
+    this.values, [
+    this.exercisePercent,
+  ]);
+  final double? exercisePercent;
+  BaseTargets withExercise(double? percent) =>
+      BaseTargets._(revision, kg, share, manual, values, percent);
+  static int _age(DayKey day, Profile p) {
+    final d = DateTime.parse(day.toString()),
+        b = DateTime.parse(p.birth.toString());
+    return d.year -
+        b.year -
+        (d.month * 100 + d.day < b.month * 100 + b.day ? 1 : 0);
+  }
+
+  static double? resting(DayKey day, Profile p, double? kg) {
+    final age = _age(day, p);
+    if (kg == null || age < 18) return null;
+    final rest =
+        10 * kg +
+        6.25 * p.heightCm -
+        5 * age +
+        (p.sex == Sex.female ? -161 : 5);
+    return rest > 0 && rest.isFinite ? rest : null;
+  }
 
   static const factors = {
     ActivityLevel.low: 1.2,
@@ -38,17 +66,10 @@ class BaseTargets {
     }
     final values = Map.of(manual);
     if (p != null) {
-      final d = DateTime.parse(day.toString()),
-          b = DateTime.parse(p.birth.toString());
-      final age =
-          d.year -
-          b.year -
-          (d.month * 100 + d.day < b.month * 100 + b.day ? 1 : 0);
-      if (age >= 18) {
+      if (_age(day, p) >= 18) {
         final female = p.sex == Sex.female;
-        if (kg != null) {
-          final rest =
-              10 * kg + 6.25 * p.heightCm - 5 * age + (female ? -161 : 5);
+        final rest = resting(day, p, kg);
+        if (rest != null) {
           final kcal = rest * factors[p.activity]! * goals[p.goal]!;
           if (kcal > 0 && kcal < 1e9) values[Metric.kcal] ??= kcal;
         }
@@ -83,6 +104,7 @@ class BaseTargets {
 
   Map<String, dynamic> encode() => {
     'version': 1,
+    'exercisePercent': exercisePercent,
     'revision': revision?.toString(),
     'kg': kg,
     'share': share,
@@ -101,6 +123,7 @@ class BaseTargets {
       (m['share'] as num?)?.toDouble(),
       Map.unmodifiable(read(m['manual'])),
       Map.unmodifiable(read(m['values'])),
+      (m['exercisePercent'] as num?)?.toDouble(),
     );
   }
 }
@@ -124,7 +147,7 @@ extension TargetHistory on BodyStore {
       previous.kg,
       previous.manual,
       previous.share,
-    );
+    ).withExercise(previous.exercisePercent);
   }
 
   BaseTargets preview(
@@ -148,7 +171,7 @@ extension TargetHistory on BodyStore {
       kg,
       manual ?? prior.manual,
       manual == null ? prior.share : share,
-    );
+    ).withExercise(prior.exercisePercent);
   }
 
   Future<void> saveTargets(

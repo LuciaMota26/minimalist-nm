@@ -63,6 +63,11 @@ for (const [collection,valid,invalid] of [
   await check(a,'PATCH',403,{...valid,extra:str('x')});
   await check(b,'GET',403);
   await check(b,'PATCH',403,valid);
+  if(collection==='targets'){
+    for(const n of [0,40,100])await check(a,'PATCH',200,{...valid,exercisePercent:number(n)});
+    for(const n of [-1,101])await check(a,'PATCH',403,{...valid,exercisePercent:number(n)});
+    await check(a,'PATCH',200,{...valid,exercisePercent:none});
+  }
   if(collection==='measurements'){
     const estimate={...valid,hipsCm:number(98),method:str('fg-v1-female'),percent:number(26.123748)};
     await check(a,'PATCH',200,estimate);

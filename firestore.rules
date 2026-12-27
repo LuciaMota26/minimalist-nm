@@ -42,7 +42,8 @@ service cloud.firestore {
             && positive(m.get('water',1));
         }
         function valid(t) {
-          return t.keys().hasOnly(['version','revision','kg','share','manual','values'])
+          return t.keys().hasOnly(['version','revision','kg','share','manual','values','exercisePercent'])
+            && (t.get('exercisePercent',null) == null || (t.exercisePercent is number && t.exercisePercent >= 0 && t.exercisePercent <= 100))
             && t.version == 1 && (t.revision == null || (dateKey(t.revision) && t.revision <= day))
             && (t.kg == null || positive(t.kg))
             && (t.share == null || (positive(t.share) && t.share <= 100))
