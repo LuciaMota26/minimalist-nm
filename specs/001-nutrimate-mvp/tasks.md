@@ -15,7 +15,7 @@ Each item is intended as a short work session. Split integration work if device 
 
 ## Profile and targets
 - [x] T08 · RF-7–8 · Create profile, goals and independent histories. Done when logging weight needs no tape measurements.
-- [ ] T09 · RF-8 · Validate circumference method. Done when reference fixtures match within rounding.
+- [x] T09 · RF-8 · Validate circumference method. Done when reference fixtures match within rounding.
 - [ ] T10 · RF-9 · Implement approved base targets and resets. Done when mixed overrides and historical snapshots pass.
 - [ ] T11 · RF-13 · Add water log and quick volume. Done when historical volumes and targets survive settings changes.
 

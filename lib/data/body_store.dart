@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'day_key.dart';
@@ -57,6 +59,29 @@ class Profile {
   );
 }
 
+/// Fit Generation, Imagen22.png. All measurements are in centimetres.
+class FatEstimate {
+  final String method;
+  final double percent;
+  const FatEstimate(this.method, this.percent);
+
+  static FatEstimate calculate(Measurements m, Sex sex) {
+    final female = sex == Sex.female;
+    if (female && m.hipsCm == null) throw ArgumentError('Hips required');
+    final span = m.waistCm + (female ? m.hipsCm! : 0) - m.neckCm;
+    if (span <= 0) throw ArgumentError('Invalid circumference difference');
+    double log10(double v) => math.log(v) / math.ln10;
+    final density = female
+        ? 1.29579 - 0.35004 * log10(span) + 0.22100 * log10(m.heightCm)
+        : 1.0324 - 0.19077 * log10(span) + 0.15456 * log10(m.heightCm);
+    final result = 495 / density - 450;
+    if (!result.isFinite || result <= 0 || result >= 100) {
+      throw ArgumentError('Invalid percentage');
+    }
+    return FatEstimate(female ? 'fg-v1-female' : 'fg-v1-male', result);
+  }
+}
+
 class DuplicateEntry implements Exception {
   const DuplicateEntry();
 }
@@ -65,6 +90,25 @@ class BodyHistory {
   final Map<DayKey, Profile> profiles = {};
   final Map<DayKey, Weight> weights = {};
   final Map<DayKey, Measurements> measurements = {};
+  final estimates = <DayKey, FatEstimate>{};
+  Profile? forMeasurement(DayKey day) =>
+      profileOn(day) ??
+      (profiles.isEmpty
+          ? null
+          : profiles[(profiles.keys.toList()..sort()).last]);
+
+  FatEstimate? estimateOn(DayKey day) {
+    if (estimates.containsKey(day)) return estimates[day];
+    final m = measurements[day];
+    final p = forMeasurement(day);
+    if (m == null || p == null) return null;
+    try {
+      return FatEstimate.calculate(m, p.sex);
+    } on ArgumentError {
+      return null;
+    }
+  }
+
   Profile? profileOn(DayKey date) {
     final keys = profiles.keys.where((k) => k.compareTo(date) <= 0).toList()
       ..sort();
@@ -96,6 +140,12 @@ class BodyStore {
     for (final doc in results[2].docs) {
       final day = DayKey.parse(doc.id);
       final m = doc.data();
+      if (m['method'] != null) {
+        history.estimates[day] = FatEstimate(
+          m['method'] as String,
+          (m['percent'] as num).toDouble(),
+        );
+      }
       history.measurements[day] = Measurements(
         day,
         neckCm: (m['neckCm'] as num).toDouble(),
@@ -135,6 +185,15 @@ class BodyStore {
       _ => throw ArgumentError('Expected body entry'),
     };
     if (exists && !replace) throw const DuplicateEntry();
+    FatEstimate? estimate;
+    if (entry is Measurements) {
+      final p = history.forMeasurement(day);
+      if (p != null) {
+        estimate = FatEstimate.calculate(entry, p.sex);
+        fields['method'] = estimate.method;
+        fields['percent'] = estimate.percent;
+      }
+    }
     final owner = _owner;
     if (owner != null) {
       final doc = owner.collection(name).doc(day.toString());
@@ -147,5 +206,6 @@ class BodyStore {
     }
     if (entry is Weight) history.weights[day] = entry;
     if (entry is Measurements) history.measurements[day] = entry;
+    if (estimate != null) history.estimates[day] = estimate;
   }
 }

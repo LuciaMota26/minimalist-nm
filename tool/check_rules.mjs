@@ -59,6 +59,12 @@ for (const [collection,valid,invalid] of [
   await check(a,'PATCH',403,{...valid,extra:str('x')});
   await check(b,'GET',403);
   await check(b,'PATCH',403,valid);
+  if(collection==='measurements'){
+    const estimate={...valid,hipsCm:number(98),method:str('fg-v1-female'),percent:number(26.123748)};
+    await check(a,'PATCH',200,estimate);
+    await check(a,'PATCH',403,{...estimate,hipsCm:none});
+    await check(a,'PATCH',403,{...estimate,percent:number(100)});
+  }
   await check(null,'GET',403);
 }
 console.log('PASS: independent body histories and profile ownership');

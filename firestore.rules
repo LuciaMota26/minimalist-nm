@@ -34,9 +34,13 @@ service cloud.firestore {
       }
       match /measurements/{day} {
         function valid(m) {
-          return m.keys().hasOnly(['neckCm','waistCm','heightCm','hipsCm'])
+          return m.keys().hasOnly(['neckCm','waistCm','heightCm','hipsCm','method','percent'])
             && positive(m.neckCm) && positive(m.waistCm) && positive(m.heightCm)
-            && (m.hipsCm == null || positive(m.hipsCm));
+            && (m.hipsCm == null || positive(m.hipsCm))
+            && (!m.keys().hasAny(['method','percent']) ||
+              (positive(m.percent) && m.percent < 100 &&
+                (m.method == 'fg-v1-male' && m.waistCm > m.neckCm ||
+                 m.method == 'fg-v1-female' && m.hipsCm != null && m.waistCm + m.hipsCm > m.neckCm)));
         }
         allow read: if owner(uid);
         allow create, update: if owner(uid) && dateKey(day) && valid(request.resource.data);

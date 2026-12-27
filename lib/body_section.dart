@@ -81,6 +81,11 @@ class BodySection extends StatelessWidget {
   }
 }
 
+String _fat(BodyHistory h, DayKey day) {
+  final estimate = h.estimateOn(day);
+  return estimate == null ? '—' : '${estimate.percent.toStringAsFixed(1)}%';
+}
+
 class _History extends StatefulWidget {
   const _History({
     required this.tape,
@@ -131,6 +136,17 @@ class _HistoryState extends State<_History> {
                 ),
               ],
             ),
+            if (tape && days.isNotEmpty) ...[
+              Text(_fat(h, days.first), style: theme.headlineLarge),
+              Text(
+                h.estimateOn(days.first) != null
+                    ? 'Estimated body fat'
+                    : h.forMeasurement(days.first) == null
+                    ? 'Set up your profile to estimate body fat'
+                    : 'Check your measurements to estimate body fat',
+                style: theme.bodySmall,
+              ),
+            ],
             if (!tape && days.isNotEmpty)
               Text(
                 '${_number(h.weights[days.first]!.kg)} kg',
@@ -160,7 +176,7 @@ class _HistoryState extends State<_History> {
                       )
                     : null,
                 trailing: tape
-                    ? const Icon(Icons.chevron_right)
+                    ? Text(_fat(h, day))
                     : Text('${_number(h.weights[day]!.kg)} kg'),
                 onTap: () => widget.open(day),
               ),
@@ -370,6 +386,12 @@ class _EditorState extends State<_Editor> {
         }
       }
       if (mounted) Navigator.pop(context);
+    } on ArgumentError {
+      if (mounted) {
+        setState(
+          () => error = 'Check your measurements and units. These values cannot produce a valid estimate.',
+        );
+      }
     } catch (_) {
       if (mounted) {
         setState(
@@ -456,6 +478,10 @@ class _EditorState extends State<_Editor> {
                     m?.heightCm ??
                         h.profileOn(day)?.heightCm ??
                         profile?.heightCm,
+                  ),
+                  Text(
+                    'Measure just above the Adam’s apple, just below the last rib and around the widest part of the hips (female equation only).',
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                   number('Neck (cm)', m?.neckCm),
                   number('Waist (cm)', m?.waistCm),
