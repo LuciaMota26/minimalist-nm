@@ -86,6 +86,17 @@ service cloud.firestore {
           && amount(request.resource.data.carbsG)
           && amount(request.resource.data.fatG);
       }
+      match /healthDays/{day} {
+        function valid(h) {
+          return h.keys().hasOnly(['steps','hours','rows','matches','ignored'])
+            && (h.get('steps',null) == null || (h.steps is int && h.steps >= 0))
+            && h.get('hours',[]) is list && h.get('hours',[]).size() in [0,24]
+            && h.get('rows',[]) is list && h.get('matches',[]) is list
+            && h.get('ignored',[]) is list;
+        }
+        allow get: if owner(uid);
+        allow create, update: if owner(uid) && dateKey(day) && valid(request.resource.data);
+      }
       match /days/{day}/workouts/{id} {
         function valid(w) {
           let provider = w.sport in ['spinning','jumpRope'];

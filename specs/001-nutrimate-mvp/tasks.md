@@ -21,7 +21,7 @@ Each item is intended as a short work session. Split integration work if device 
 
 ## Movement
 - [x] T12 · RF-10–11 · Adapt workout calculators and forms. Done when all ten sports have a tested source or missing-data state.
-- [ ] T13 · RF-10–11 · Integrate Health Connect. Done when permissions, steps and repeated imports work on device.
+- [x] T13 · RF-10–11 · Integrate Health Connect. Done when permissions, steps and repeated imports work on device.
 - [ ] T14 · RF-12 · Apply approved partial credit. Done when editing, deleting and overlapping workouts preserve correct budgets.
 
 ## Reminders and progress

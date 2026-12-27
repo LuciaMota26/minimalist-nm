@@ -23,13 +23,14 @@ extension SportDetails on Sport {
 
   // NutriMate 3bf308b, physical_activity_calculator.dart. Speeds in km/h.
   double? energy({
-    required int minutes,
+    required num minutes,
     required double? kg,
     Effort effort = Effort.moderate,
     double? km,
     double? healthKcal,
   }) {
-    if (minutes <= 0 ||
+    if (!minutes.isFinite ||
+        minutes <= 0 ||
         (km != null && (!distanceBased || km <= 0 || !km.isFinite))) {
       throw ArgumentError('Invalid duration or distance');
     }

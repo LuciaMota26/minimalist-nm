@@ -75,3 +75,14 @@ These are product estimates for an adult profile. The numerical policies below a
 | Closed day with food, calories/protein/water met, fat missed | Overall Met and fat Not met |
 | Water only, no meals | No global result |
 | New profile without measurements | No invented body fat estimate |
+
+## T13 Android verification
+
+Use a disposable emulator with Health Connect and synthetic data. Run `flutter run -t tool/health_smoke.dart` for the in-memory diary. This entry point reads actual Health Connect permissions and records on the device, so use a test device only.
+
+- Check Activity before granting access. Manual workouts remain available.
+- Connect and grant the four read permissions. Compare daily and hourly steps and active energy with the test source. Refresh twice and confirm stable totals.
+- Revoke Distance and reopen Activity. Other granted metrics must remain available.
+- Use the normal entry point for Firebase. Health Connect data is cached per selected local date, including ignored record IDs. Foreground refresh and manual refresh read that day. No background permission is requested.
+
+On an isolated Android 37 emulator, the fixture supplied 1,234 steps and one 30-minute stationary cycling session with 222 active kcal. Both refreshes preserved these totals. Revoking Distance left the other metrics visible. Firestore access was tested separately with the rules emulator.

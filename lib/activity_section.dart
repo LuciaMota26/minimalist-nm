@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'data/day_key.dart';
 import 'data/events.dart';
 import 'data/workouts.dart';
+import 'data/health_sync.dart';
 import 'onyx.dart';
 
 class ActivitySection extends StatefulWidget {
@@ -21,11 +22,179 @@ class ActivitySection extends StatefulWidget {
   State<ActivitySection> createState() => _ActivityState();
 }
 
-class _ActivityState extends State<ActivitySection> {
-  late Future<List<Session>> sessions = widget.store.read(widget.day);
+class _ActivityState extends State<ActivitySection>
+    with WidgetsBindingObserver {
+  late final health = HealthSync(widget.store);
+  late Future<ActivityDay> sessions = health.sync(widget.day, widget.kg);
+  bool asking = false;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !asking) reload();
+  }
+
+  @override
+  void didUpdateWidget(ActivitySection old) {
+    super.didUpdateWidget(old);
+    if (old.kg != widget.kg) sessions = health.sync(widget.day, widget.kg);
+  }
+
   void reload() => setState(() {
-    sessions = widget.store.read(widget.day);
+    sessions = health.sync(widget.day, widget.kg);
   });
+  Future<void> connect() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Health Connect'),
+        content: const Text(
+          'Read steps, workouts, distance and active energy. Daily totals, hourly steps and supported workouts will be saved in your Firebase diary. You can revoke access in Health Connect.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    asking = true;
+    try {
+      await health.bridge.request();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Check Health Connect permissions in Android settings.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      asking = false;
+      if (mounted) reload();
+    }
+  }
+
+  Future<void> ignore(Session session) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Ignore imported workout?'),
+        content: const Text(
+          'This hides the workout from your diary. The original stays in Health Connect.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Ignore'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    try {
+      await health.ignore(session.workout);
+      if (mounted) reload();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not hide workout.')),
+        );
+      }
+    }
+  }
+
+  Widget steps(ActivityDay data) {
+    final peak = data.hours.fold<int>(1, (a, b) => a > b ? a : b);
+    final info = switch (data.state) {
+      'connected' => 'Health Connect',
+      'partial' => 'Missing access · ${data.missing.join(", ")}',
+      'denied' => 'Health Connect disconnected',
+      'unavailable' => 'Health Connect unavailable',
+      _ => 'Could not sync · Saved data only',
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '${data.steps ?? "—"} steps',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Refresh activity',
+              onPressed: reload,
+              icon: const Icon(Icons.sync),
+            ),
+          ],
+        ),
+        if (data.hours.length == 24) ...[
+          SizedBox(
+            height: 64,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (final n in data.hours)
+                  Expanded(
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      height: 2 + 60 * n / peak,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(4),
+                        color: n == 0 ? Onyx.unknown : Onyx.lime,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('00'),
+              Text('06'),
+              Text('12'),
+              Text('18'),
+              Text('24'),
+            ],
+          ),
+        ],
+        Text(info, style: Theme.of(context).textTheme.bodySmall),
+        if (data.state == 'partial' || data.state == 'denied')
+          TextButton(
+            onPressed: connect,
+            child: const Text('Connect to Health Connect'),
+          ),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+
   Future<void> edit([Session? old]) async {
     final changed = await showModalBottomSheet<bool>(
       context: context,
@@ -39,7 +208,7 @@ class _ActivityState extends State<ActivitySection> {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<List<Session>>(
+  Widget build(BuildContext context) => FutureBuilder<ActivityDay>(
     future: sessions,
     builder: (context, state) {
       if (state.hasError) {
@@ -51,7 +220,8 @@ class _ActivityState extends State<ActivitySection> {
       if (!state.hasData) {
         return const Center(child: CircularProgressIndicator());
       }
-      final list = state.requireData;
+      final data = state.requireData;
+      final list = data.sessions;
       final energy = list
           .map((s) => s.workout.activeKcal)
           .whereType<double>()
@@ -60,6 +230,7 @@ class _ActivityState extends State<ActivitySection> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          steps(data),
           Text(
             energy.isEmpty
                 ? '— kcal'
@@ -92,8 +263,12 @@ class _ActivityState extends State<ActivitySection> {
                 subtitle: Text(
                   '${s.time} · ${s.minutes} min\n${s.workout.activeKcal == null ? s.pending : "${s.workout.activeKcal!.round()} active kcal"}',
                 ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => edit(s),
+                trailing: s.workout.source == WorkoutSource.healthConnect
+                    ? const Icon(Icons.sync)
+                    : const Icon(Icons.chevron_right),
+                onTap: () => s.workout.source == WorkoutSource.healthConnect
+                    ? ignore(s)
+                    : edit(s),
               ),
             ),
         ],

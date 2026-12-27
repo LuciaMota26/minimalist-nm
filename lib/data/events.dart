@@ -144,6 +144,7 @@ final class Workout extends Event {
     required DateTime start,
     required DateTime end,
     required this.offset,
+    Duration? endOffset,
     this.activeKcal,
   }) : startUtc = start.toUtc(),
        endUtc = end.toUtc(),
@@ -151,7 +152,7 @@ final class Workout extends Event {
     if (!end.isAfter(start) ||
         DayKey.at(
               end.subtract(const Duration(microseconds: 1)),
-              offset: offset,
+              offset: endOffset ?? offset,
             ) !=
             day) {
       throw ArgumentError('Expected a positive interval within one diary day');
