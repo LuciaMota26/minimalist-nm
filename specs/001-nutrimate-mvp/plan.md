@@ -110,3 +110,7 @@ Progress reads the selected past day or yesterday when Today is selected. Use lo
 Compare full precision totals with the dated exercise-adjusted targets. A missing core target leaves the overall result unassessed. A missing carbohydrate or fat target affects only that metric. A day without dishes stays unassessed even with water entries. With food and a water target, no drinks means zero recorded water. A read failure offers a retry.
 
 RF-16 tests in test/day_result_test.dart cover inclusive and just-outside boundaries, local midnight, partial and empty days, missing targets, the independent overall rule, historical corrections and the expandable summary. Weekly and monthly rendering belongs to T18.
+
+## T18 progress charts
+
+Weekly shows Monday through Sunday. Monthly shows 30 days ending on the selected date, initially yesterday. Tap or drag across a column to inspect a closed day. Each chart shares results with the daily detail and caches reads only while Progress is open. The 320-pixel widget fixture checks all six rows, navigation, retry and date selection. Run flutter run -t tool/goal_charts_smoke.dart on a disposable Android emulator to preview both ranges with synthetic data.

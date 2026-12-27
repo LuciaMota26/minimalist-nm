@@ -1,3 +1,4 @@
+import 'package:minimalist_nm/day_summary.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:minimalist_nm/data/body_store.dart';
@@ -207,15 +208,19 @@ void main() {
         matching: find.text(label),
       ),
     );
+    Finder detail(String text) =>
+        find.descendant(of: find.byType(DaySummary), matching: find.text(text));
     await tab('Progress');
     expect(find.text('2026-01-01'), findsOneWidget);
-    expect(find.text('Met'), findsOneWidget);
+    expect(detail('Met'), findsOneWidget);
+    await t.ensureVisible(find.text('Daily goals'));
+    await t.pumpAndSettle();
     await tap(find.text('Daily goals'));
-    expect(find.text('Met'), findsNWidgets(5));
-    expect(find.text('Not met'), findsOneWidget);
+    expect(detail('Met'), findsNWidgets(5));
+    expect(detail('Not met'), findsOneWidget);
     await tab('Diary');
     await dishes.remove(day, 'lunch');
     await tab('Progress');
-    expect(find.text('Unassessed'), findsWidgets);
+    expect(detail('Unassessed'), findsWidgets);
   });
 }

@@ -61,6 +61,8 @@ void main() {
       ),
     );
     for (final value in ['65,4', '66']) {
+      await t.ensureVisible(find.byTooltip('Log weight'));
+      await t.pumpAndSettle();
       await tap(find.byTooltip('Log weight'));
       expect(find.byType(TextFormField), findsOneWidget);
       await t.enterText(find.byType(TextFormField), value);

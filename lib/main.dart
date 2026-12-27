@@ -15,7 +15,7 @@ import 'data/body_store.dart';
 import 'diary.dart';
 import 'data/day_key.dart';
 import 'data/day_result.dart';
-import 'day_summary.dart';
+import 'goal_charts.dart';
 
 void main() => runApp(
   FirebaseGate(
@@ -278,7 +278,7 @@ class TabContent extends StatelessWidget {
               if (source == null || today == DayKey(1, 1, 1)) return section;
               return Column(
                 children: [
-                  DaySummary(
+                  GoalCharts(
                     day: day.compareTo(today) < 0 ? day : today.shift(-1),
                     source: source,
                   ),
