@@ -307,25 +307,21 @@ class _DiaryState extends State<Diary> {
     }
   }
 
-  Widget _entry(Dish dish) => Dismissible(
-    key: ValueKey('${dish.day}/${dish.id}'),
-    direction: DismissDirection.endToStart,
-    background: const ColoredBox(
-      color: Onyx.missed,
-      child: Align(
-        alignment: Alignment.centerRight,
-        child: Icon(Icons.delete_outline, color: Colors.black),
+  Widget _entry(Dish dish) => ClipRect(
+    child: Dismissible(
+      key: ValueKey('${dish.day}/${dish.id}'),
+      direction: DismissDirection.endToStart,
+      background: Onyx.deleteBackground,
+      confirmDismiss: (_) async {
+        await _change(dish, remove: true);
+        // The repository refresh removes the row after acknowledgement.
+        return false;
+      },
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Text(dish.title, style: Theme.of(context).textTheme.bodySmall),
       ),
-    ),
-    confirmDismiss: (_) async {
-      await _change(dish, remove: true);
-      // The repository refresh removes the row after acknowledgement.
-      return false;
-    },
-    child: Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 7),
-      child: Text(dish.title, style: Theme.of(context).textTheme.bodySmall),
     ),
   );
   Widget _card(Meal meal, Iterable<Dish> entries) => Padding(
@@ -341,8 +337,8 @@ class _DiaryState extends State<Diary> {
             children: [
               Icon(
                 switch (meal) {
-                  Meal.breakfast => Icons.coffee_outlined,
-                  Meal.brunch => Icons.wb_twilight_outlined,
+                  Meal.breakfast => Icons.wb_twilight_outlined,
+                  Meal.brunch => Icons.coffee_outlined,
                   Meal.lunch => Icons.ramen_dining_outlined,
                   Meal.snack => Icons.apple_outlined,
                   Meal.dinner => Icons.dark_mode_outlined,

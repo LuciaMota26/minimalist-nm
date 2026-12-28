@@ -56,6 +56,17 @@ void main() {
     expect(find.text('of 1500 ml'), findsOneWidget);
     expect(find.text('No water logged'), findsOneWidget);
     await tap(find.text('+ 330 ml'));
+    await tap(find.text('+ 330 ml'));
+    final duplicates = await store.water.read(yesterday);
+    expect(duplicates.length, 2);
+    expect(find.text('660 ml'), findsOneWidget);
+    final row = find.byType(Dismissible).first;
+    await t.ensureVisible(row);
+    await t.pumpAndSettle();
+    await t.drag(row, const Offset(-550, 0));
+    await t.pumpAndSettle();
+    expect((await store.water.read(yesterday)).single.id, duplicates.last.id);
+    expect(find.text('330 ml'), findsNWidgets(2));
     await tap(tab('Settings'));
     await tap(find.text('Quick add volume'));
     await tap(find.text('Reset to 250 ml'));

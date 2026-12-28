@@ -13,7 +13,7 @@ part 'base_targets.dart';
 part 'daily_budget.dart';
 
 enum Goal {
-  lose('Lose weight'),
+  lose('Lose fat'),
   maintain('Maintain weight'),
   gain('Gain muscle');
 

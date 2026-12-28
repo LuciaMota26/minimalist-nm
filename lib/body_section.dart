@@ -50,6 +50,7 @@ class BodySection extends StatelessWidget {
     final p = history.profileOn(today);
     if (settings) {
       return Column(
+        spacing: 10,
         children: [
           Card(
             child: ListTile(

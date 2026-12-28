@@ -295,11 +295,26 @@ class _ActivityState extends State<ActivitySection>
               child: ListTile(
                 title: Text(s.workout.sport.label),
                 subtitle: Text(
-                  '${s.time} · ${s.minutes} min\n${s.workout.activeKcal == null ? s.pending : "${s.workout.activeKcal!.round()} active kcal"}',
+                  '${s.time} · ${s.minutes} min${s.workout.activeKcal == null ? "\n${s.pending}" : ""}',
                 ),
-                trailing: s.workout.source == WorkoutSource.healthConnect
-                    ? const Icon(Icons.sync)
-                    : const Icon(Icons.chevron_right),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (s.workout.activeKcal case final kcal?) ...[
+                      Text(
+                        '${kcal.round()} kcal',
+                        style: const TextStyle(fontSize: 18),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Icon(
+                      s.workout.source == WorkoutSource.healthConnect
+                          ? Icons.sync
+                          : Icons.chevron_right,
+                      size: 18,
+                    ),
+                  ],
+                ),
                 onTap: () => s.workout.source == WorkoutSource.healthConnect
                     ? ignore(s)
                     : edit(s),

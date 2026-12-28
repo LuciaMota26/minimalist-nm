@@ -147,6 +147,25 @@ class _WaterSectionState extends State<WaterSection> {
     }
   }
 
+  Future<bool> remove(Water entry) async {
+    if (busy) return false;
+    setState(() => busy = true);
+    try {
+      await widget.store.remove(entry.day, entry.id);
+      if (mounted) setState(() => entries = widget.store.read(entry.day));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not remove water. Try again.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+    // Only the refreshed history removes the row after acknowledgement.
+    return false;
+  }
+
   String time(Water entry) {
     final local = entry.recordedUtc.add(entry.offset);
     String two(int v) => v.toString().padLeft(2, '0');
@@ -231,11 +250,23 @@ class _WaterSectionState extends State<WaterSection> {
               child: Text('No water logged'),
             ),
           for (final e in list)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.water_drop_outlined, color: Onyx.ice),
-              title: Text(time(e)),
-              trailing: Text('${e.ml} ml'),
+            ClipRect(
+              key: ValueKey(e.id),
+              child: Dismissible(
+                key: ValueKey(e.id),
+                direction: DismissDirection.endToStart,
+                background: Onyx.deleteBackground,
+                confirmDismiss: (_) => remove(e),
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(
+                    Icons.water_drop_outlined,
+                    color: Onyx.ice,
+                  ),
+                  title: Text(time(e)),
+                  trailing: Text('${e.ml} ml'),
+                ),
+              ),
             ),
         ],
       );

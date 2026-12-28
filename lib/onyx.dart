@@ -14,6 +14,20 @@ abstract final class Onyx {
   static const gutter = 20.0;
   static const corner = BorderRadius.all(Radius.circular(20));
 
+  static const deleteBackground = DecoratedBox(
+    decoration: BoxDecoration(
+      color: Color(0x55ee9086),
+      borderRadius: BorderRadius.all(Radius.circular(14)),
+    ),
+    child: Align(
+      alignment: Alignment.centerRight,
+      child: Padding(
+        padding: EdgeInsets.only(right: 10),
+        child: Icon(Icons.delete_outline, color: missed, size: 20),
+      ),
+    ),
+  );
+
   static ThemeData theme(Color accent) => ThemeData(
     useMaterial3: true,
     scaffoldBackgroundColor: canvas,
