@@ -26,11 +26,11 @@ Use Android system sans with tabular figures. Screen title 32 sp semibold, key f
 
 | Destination | Layout and behavior |
 | --- | --- |
-| Diary | Date arrows and date picker with Today shortcut. Segmented energy dial beside three neutral macro bars. Numeric remaining or over amount. Five fixed cards from Breakfast through Dinner. Tap anywhere to capture another dish. Swipe a dish left to remove it and offer Undo. |
-| Water | Volume above a dotted wave. One wide quick-add action, editable quantity and newest-first history. Keep reminders active after the goal. |
-| Activity | Hourly step bars above workouts. Show active kcal separately from the budget adjustment. Tap a workout to edit or delete. Add via sport, duration and intensity with optional distance when relevant. |
+| Diary | Date arrows and date picker with Today shortcut. Segmented energy dial beside three neutral macro bars. Numeric remaining or over amount. Five fixed cards from Breakfast through Dinner. Use sunrise for Breakfast and a cup for Brunch. Tap anywhere to capture another dish. Swipe a dish left to remove it and offer Undo. |
+| Water | Volume above a dotted wave. One wide quick-add action, editable quantity and newest-first history. Swipe left to remove one entry. Use the same rounded, translucent red background as dish deletion. Keep reminders active after the goal. |
+| Activity | Hourly step bars above workouts. Show active kcal separately from the budget adjustment. Place the kcal value between the session details and the trailing icon, matching the icon size. Tap a manual workout to edit or delete. Add via sport, duration and intensity with optional distance when relevant. |
 | Progress | Weekly and monthly selector, dots or narrow bars per metric and overall, with a legend. Expand Daily goals for individual results on the selected closed date (yesterday by default). Tap Weight or Body fat for history, target and dated entry. |
-| Settings | Profile, nutrition, exercise adjustment, water amount and reminder rows. Each row opens one focused sheet. Show automatic or custom state and provide a per-field reset. |
+| Settings | Profile, nutrition, exercise adjustment, water amount and reminder rows. Separate cards by 10 logical pixels as in the diary. Each row opens one focused sheet. Show automatic or custom state and provide a per-field reset. |
 
 Share the selected date across Diary, Water and Activity. Disable forward navigation at today. Keep the diary date when returning from capture.
 
