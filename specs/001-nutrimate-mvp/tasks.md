@@ -29,4 +29,4 @@ Each item is intended as a short work session. Split integration work if device 
 - [x] T16 · RF-15 · Add water schedule. Done when nine default slots continue after reaching the goal.
 - [x] T17 · RF-16 · Resolve closed-day results. Done when empty, partial and edited days match the plan.
 - [x] T18 · RF-16 · Render both time ranges. Done when every metric and the overall row match fixtures.
-- [ ] T19 · RF-1–16 · Run analysis, full tests and Android walkthrough. Done when each RF has recorded evidence and no unresolved blocking failure.
+- [x] T19 · RF-1–16 · Run analysis, full tests and Android walkthrough. Done when each RF has recorded evidence and no unresolved blocking failure. See [validation evidence](validation.md).
